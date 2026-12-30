@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poktan Maju Bersama - Sistem e-RDKK</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    .sync-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
+    .sync-ok{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
+    .sync-loading{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
+    .sync-error{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+    .receipt-58mm{width:58mm;background:#fff;color:#111;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;padding:3mm;border:1px dashed #94a3b8;box-sizing:border-box}
+    .receipt-pdf-render{width:58mm;background:#fff;color:#111;font-family:'Courier New',Courier,monospace;font-size:9.5px;line-height:1.35;padding:2.5mm;box-sizing:border-box}
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <header class="bg-gradient-to-r from-[#046c4e] via-[#057a55] to-[#065f46] text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="hdr-poktan" class="text-2xl sm:text-3xl font-extrabold">Poktan Maju Bersama</h1>
+            <span id="hdr-mt" class="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">MT 1 (Rendeng) TA 2027</span>
+            <span id="role-badge" class="rounded-full bg-emerald-950/60 px-3 py-1 text-xs font-semibold">Belum Login</span>
+          </div>
+          <p class="text-xs sm:text-sm text-emerald-100">
+            <span id="hdr-lokasi">Desa Karangrejo, Kec. Sukomoro, Kab. Nganjuk</span> · Kios: <strong id="hdr-kpl">UD Tani Sejahtera (KPL-102)</strong> · Ketua: <strong id="hdr-ketua">H. Sutrisno Wibowo</strong>
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="sync-badge" class="sync-badge sync-loading"><span id="sync-indicator">Memuat...</span><span id="sync-time"></span></div>
+          <button onclick="refreshSheetsData(1)" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-semibold"><i id="refresh-icon" class="fa-solid fa-rotate mr-1"></i>Refresh</button>
+          <button data-role="KETUA_POKTAN" onclick="openModal('modal-import')" class="hidden rounded-lg bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-semibold"><i class="fa-solid fa-file-import mr-1"></i>Import Excel</button>
+          <button onclick="exportRejapCsv()" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-semibold"><i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV</button>
+          <button data-role="KETUA_POKTAN" onclick="openPengaturanModal()" class="hidden rounded-lg bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-semibold"><i class="fa-solid fa-sliders mr-1"></i>Pengaturan</button>
+          <button data-role="KETUA_POKTAN" onclick="openAnggotaModal()" class="hidden rounded-lg bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-semibold"><i class="fa-solid fa-user-plus mr-1"></i>+ Anggota</button>
+          <button onclick="openTxModal()" class="rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 px-3.5 py-2 text-xs font-extrabold"><i class="fa-solid fa-plus mr-1"></i>+ Input Pengambilan Pupuk Bersubsidi</button>
+          <button onclick="logoutRole()" class="rounded-lg bg-slate-900/40 hover:bg-slate-900/60 px-3 py-2 text-xs font-semibold">Keluar</button>
+        </div>
+      </div>
+      <nav class="flex flex-wrap gap-2 border-t border-white/15 pt-3 text-xs sm:text-sm">
+        <button id="tabbtn-dashboard" onclick="switchTab('dashboard')" class="rounded-lg bg-emerald-950/60 text-white px-3.5 py-2 font-semibold">Dashboard Detail</button>
+        <button id="tabbtn-riwayat" onclick="switchTab('riwayat')" class="rounded-lg hover:bg-white/10 text-emerald-50 px-3.5 py-2 font-semibold">Daftar Riwayat Pengambilan Pupuk</button>
+        <button id="tabbtn-komisi" onclick="switchTab('komisi')" class="rounded-lg hover:bg-white/10 text-emerald-50 px-3.5 py-2 font-semibold">Komisi Penjualan</button>
+        <button id="tabbtn-anggota" onclick="switchTab('anggota')" class="rounded-lg hover:bg-white/10 text-emerald-50 px-3.5 py-2 font-semibold">Data Petani dan e-Alokasi Kuota</button>
+        <button id="tabbtn-sppt" onclick="switchTab('sppt')" class="rounded-lg hover:bg-white/10 text-emerald-50 px-3.5 py-2 font-semibold">Pengecekan &amp; Input SPPT PBB</button>
+        <button id="tabbtn-backup" data-role="KETUA_POKTAN" onclick="switchTab('backup')" class="hidden rounded-lg hover:bg-white/10 text-emerald-50 px-3.5 py-2 font-semibold">Backup Data</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- DASHBOARD -->
+    <section id="sec-dashboard" class="space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-white p-5 border shadow-sm">
+          <div class="text-xs font-bold text-slate-400 uppercase">Anggota &amp; Luas Garapan</div>
+          <div class="mt-2 flex items-baseline gap-2"><span id="kpi-petani" class="text-3xl font-extrabold">0</span><span class="text-xs text-slate-500">Petani Terdaftar</span></div>
+          <div class="mt-2 text-xs text-slate-600">Total Lahan e-RDKK: <strong id="kpi-ha">0.00 Ha</strong></div>
+          <div id="kpi-ha-note" class="mt-1 text-[11px] text-slate-400">SPPT terdata: 0.00 Ha</div>
+        </div>
+        <div class="rounded-2xl bg-white p-5 border shadow-sm">
+          <div class="flex justify-between text-xs font-bold"><span class="text-slate-400 uppercase">Urea (Serapan &amp; Sisa)</span><span id="kpi-harga-urea" class="text-blue-700">Rp 2.250/kg</span></div>
+          <div class="mt-2 flex justify-between text-xs"><span id="kpi-urea-pct" class="font-bold text-blue-700">0%</span><span id="kpi-urea-ratio" class="text-slate-500">0 / 0 kg</span></div>
+          <div class="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div id="kpi-urea-bar" class="h-full bg-blue-600" style="width:0%"></div></div>
+          <div class="mt-2 text-xs">Sisa: <strong id="kpi-urea-rem">0 kg</strong> <span id="kpi-urea-sak" class="text-slate-400">(0.0 Sak)</span></div>
+        </div>
+        <div class="rounded-2xl bg-white p-5 border shadow-sm">
+          <div class="flex justify-between text-xs font-bold"><span class="text-slate-400 uppercase">NPK Phonska (Serapan &amp; Sisa)</span><span id="kpi-harga-npk" class="text-emerald-700">Rp 2.300/kg</span></div>
+          <div class="mt-2 flex justify-between text-xs"><span id="kpi-npk-pct" class="font-bold text-emerald-700">0%</span><span id="kpi-npk-ratio" class="text-slate-500">0 / 0 kg</span></div>
+          <div class="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div id="kpi-npk-bar" class="h-full bg-emerald-600" style="width:0%"></div></div>
+          <div class="mt-2 text-xs">Sisa: <strong id="kpi-npk-rem">0 kg</strong> <span id="kpi-npk-sak" class="text-slate-400">(0.0 Sak)</span></div>
+        </div>
+        <div class="rounded-2xl bg-white p-5 border shadow-sm">
+          <div class="flex justify-between text-xs font-bold"><span class="text-slate-400 uppercase">Total Penyaluran</span><i class="fa-solid fa-arrow-trend-up text-emerald-600"></i></div>
+          <div id="kpi-rp" class="mt-2 text-2xl font-extrabold">Rp 0</div>
+          <div class="mt-2 flex justify-between text-xs text-slate-500"><span>Total Transaksi Penebusan:</span><strong id="kpi-tx-count">0 Transaksi</strong></div>
+          <div class="mt-1 flex justify-between text-xs text-slate-500"><span>Total Fisik Pupuk:</span><strong id="kpi-tx-fisik">0 kg</strong></div>
+          <div class="mt-2 text-[11px] text-emerald-700 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>Terdata resmi di sistem Poktan</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 rounded-2xl bg-white p-5 border shadow-sm space-y-4">
+          <div class="flex justify-between items-center"><h2 class="text-sm font-bold">Progres Penyerapan &amp; Sisa Kuota (Akumulasi 1 Tahun)</h2><span id="dash-pct-info" class="text-xs text-slate-400"></span></div>
+          <div id="dash-bars" class="space-y-3 text-xs"></div>
+          <div id="dash-pola-breakdown" class="grid grid-cols-3 gap-2 pt-2 text-xs"></div>
+        </div>
+        <div class="rounded-2xl bg-white p-5 border shadow-sm space-y-3 text-xs">
+          <h2 class="text-sm font-bold">Ringkasan Profil &amp; SPPT</h2>
+          <div id="dash-profil-box" class="space-y-1 text-slate-600"></div>
+          <div id="dash-sppt-summary" class="rounded-xl bg-slate-50 p-3 text-slate-600"></div>
+          <button onclick="switchTab('sppt')" class="w-full rounded-lg bg-emerald-700 text-white py-2 font-semibold">Buka Pengecekan SPPT</button>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-white p-5 border shadow-sm space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Monitoring Komisi Penjualan (Rp 5.000 / Zak @50kg)</h2>
+            <p class="text-[11px] text-slate-500">Pembagian otomatis: Kios Rp 2.000 · Kelompok Tani Rp 2.000 · Operasional Rp 1.000</p>
+          </div>
+          <button onclick="switchTab('komisi')" class="rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 text-xs font-semibold">Buka Detail Komisi</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="rounded-xl border bg-slate-50 p-3">
+            <div class="text-slate-500">Total Komisi</div>
+            <div id="dash-kom-total" class="text-lg font-extrabold text-slate-900 mt-1">Rp 0</div>
+            <div id="dash-kom-zak" class="text-[11px] text-slate-500">0 Zak (@50kg)</div>
+          </div>
+          <div class="rounded-xl border bg-blue-50/70 p-3"><div class="text-blue-700 font-semibold">Kios (Rp 2.000/zak)</div><div id="dash-kom-kios" class="text-lg font-extrabold text-blue-900 mt-1">Rp 0</div></div>
+          <div class="rounded-xl border bg-emerald-50/70 p-3"><div class="text-emerald-700 font-semibold">Kelompok Tani (Rp 2.000/zak)</div><div id="dash-kom-poktan" class="text-lg font-extrabold text-emerald-900 mt-1">Rp 0</div></div>
+          <div class="rounded-xl border bg-amber-50/70 p-3"><div class="text-amber-700 font-semibold">Operasional (Rp 1.000/zak)</div><div id="dash-kom-ops" class="text-lg font-extrabold text-amber-900 mt-1">Rp 0</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB RIWAYAT -->
+    <section id="sec-riwayat" class="hidden rounded-2xl bg-white border shadow-sm overflow-hidden">
+      <div class="p-5 border-b flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold">Daftar Riwayat Pengambilan Pupuk</h2>
+          <p class="text-xs text-slate-500">Daftar transaksi penebusan pupuk bersubsidi resmi yang telah tercatat.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <input id="q-tx" oninput="renderRiwayat()" placeholder="Cari NIK / Nama / No Bukti..." class="rounded-lg border px-3 py-1.5 w-52" />
+          <select id="f-tx-kom" onchange="renderRiwayat()" class="rounded-lg border px-2.5 py-1.5">
+            <option value="ALL">Semua Komoditas</option><option>Padi</option><option>Jagung</option><option>Bawang Merah</option>
+          </select>
+          <select id="f-tx-met" onchange="renderRiwayat()" class="rounded-lg border px-2.5 py-1.5">
+            <option value="ALL">Semua Metode</option><option>Kartu Tani</option><option>KTP Asli / e-KTP</option><option>Surat Kuasa Ahli Waris</option>
+          </select>
+          <button onclick="openTxModal()" class="rounded-lg bg-emerald-700 text-white px-3 py-1.5 font-semibold">+ Input Baru</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase text-[11px]">
+            <tr><th class="px-4 py-3 text-left">No. Bukti &amp; Tgl</th><th class="px-4 py-3 text-left">Petani (NIK)</th><th class="px-4 py-3 text-left">Komoditas</th><th class="px-4 py-3 text-right">Urea (Kg)</th><th class="px-4 py-3 text-right">NPK (Kg)</th><th class="px-4 py-3 text-right">Total Biaya</th><th class="px-4 py-3 text-left">Penerima &amp; Metode</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+          </thead>
+          <tbody id="tx-body" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB KOMISI PENJUALAN -->
+    <section id="sec-komisi" class="hidden space-y-4">
+      <div class="rounded-2xl bg-white border p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h2 class="text-base font-bold">Perhitungan &amp; Monitoring Komisi Penjualan</h2>
+            <p class="text-xs text-slate-500">Tarif Rp 5.000/zak (@50kg): Kios Rp 2.000 · Kelompok Tani Rp 2.000 · Operasional Rp 1.000</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs items-center">
+            <input id="kom-from" type="date" onchange="renderKomisi()" class="rounded-lg border px-2.5 py-1.5" />
+            <input id="kom-to" type="date" onchange="renderKomisi()" class="rounded-lg border px-2.5 py-1.5" />
+            <button onclick="exportKomisiCsv()" class="rounded-lg bg-emerald-700 text-white px-3 py-1.5 font-semibold">Ekspor CSV Komisi</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+          <div class="rounded-xl border bg-slate-50 p-3.5"><div class="text-slate-500">Total Zak (@50kg)</div><div id="kom-zak-total" class="text-xl font-extrabold mt-1">0 Zak</div><div id="kom-kg-total" class="text-[11px] text-slate-400">0 kg fisik</div></div>
+          <div class="rounded-xl border bg-slate-900 text-white p-3.5"><div class="text-slate-300">Total Komisi</div><div id="kom-grand-total" class="text-xl font-extrabold mt-1">Rp 0</div></div>
+          <div class="rounded-xl border bg-blue-50 p-3.5"><div class="text-blue-700 font-semibold">Komisi Kios</div><div id="kom-kios-total" class="text-xl font-extrabold text-blue-900 mt-1">Rp 0</div></div>
+          <div class="rounded-xl border bg-emerald-50 p-3.5"><div class="text-emerald-700 font-semibold">Kelompok Tani</div><div id="kom-poktan-total" class="text-xl font-extrabold text-emerald-900 mt-1">Rp 0</div></div>
+          <div class="rounded-xl border bg-amber-50 p-3.5"><div class="text-amber-700 font-semibold">Operasional</div><div id="kom-ops-total" class="text-xl font-extrabold text-amber-900 mt-1">Rp 0</div></div>
+        </div>
+        <div class="overflow-x-auto border rounded-xl">
+          <table class="min-w-full divide-y text-xs">
+            <thead class="bg-slate-50 text-slate-500 uppercase text-[11px]">
+              <tr><th class="px-4 py-3 text-left">No. Bukti &amp; Tgl</th><th class="px-4 py-3 text-left">Petani</th><th class="px-4 py-3 text-right">Fisik (kg)</th><th class="px-4 py-3 text-right">Zak (@50kg)</th><th class="px-4 py-3 text-right">Kios (2rb)</th><th class="px-4 py-3 text-right">Poktan (2rb)</th><th class="px-4 py-3 text-right">Ops (1rb)</th><th class="px-4 py-3 text-right">Total Komisi</th></tr>
+            </thead>
+            <tbody id="kom-body" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB ANGGOTA -->
+    <section id="sec-anggota" class="hidden rounded-2xl bg-white border shadow-sm overflow-hidden">
+      <div class="p-5 border-b flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold">Data Petani dan e-Alokasi Kuota <span id="badge-petani" class="ml-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs">0 Petani</span></h2>
+          <p class="text-xs text-slate-500">Kelola anggota poktan, status (Aktif / Meninggal Dunia / Sewa Berakhir), edit/hapus kuota, &amp; multi-penggarap SPPT.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <input id="q-anggota" oninput="renderAnggota()" placeholder="Cari NIK, KK, Ibu, Status..." class="rounded-lg border px-3 py-1.5 w-52" />
+          <select id="f-anggota-status" onchange="renderAnggota()" class="rounded-lg border px-2.5 py-1.5">
+            <option value="ALL">Semua Status Kuota</option><option value="SELESAI">Selesai Kuota</option><option value="SEBAGIAN">Sebagian</option><option value="BELUM">Belum Ditebus</option>
+          </select>
+          <button data-role="KETUA_POKTAN" onclick="openModal('modal-import')" class="hidden rounded-lg bg-emerald-700 text-white px-3 py-1.5 font-semibold">Import e-RDKK</button>
+          <button data-role="KETUA_POKTAN" onclick="openAnggotaModal()" class="hidden rounded-lg bg-emerald-600 text-white px-3 py-1.5 font-semibold">+ Tambah Anggota</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase text-[11px]">
+            <tr><th class="px-4 py-3 text-left">Petani (NIK, KK, Ibu)</th><th class="px-4 py-3 text-left">Komoditas &amp; Lahan</th><th class="px-4 py-3 text-left">Nomor SPPT (PBB)</th><th class="px-4 py-3 text-left">Alokasi e-RDKK</th><th class="px-4 py-3 text-left">Telah Diambil</th><th class="px-4 py-3 text-left">Sisa Kuota</th><th class="px-4 py-3 text-center">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+          </thead>
+          <tbody id="anggota-body" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB SPPT PBB -->
+    <section id="sec-sppt" class="hidden rounded-2xl bg-white border shadow-sm p-5 space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-base font-bold">Pengecekan &amp; Basis Data SPPT PBB</h2>
+          <p class="text-xs text-slate-500">Mendukung 1 SPPT digarap &gt; 1 petani, anti-NOP ganda, serta Import/Export Excel &amp; CSV.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <button data-role="KETUA_POKTAN" onclick="downloadSpptTemplate()" class="hidden rounded-lg border border-emerald-700 text-emerald-700 px-3 py-2 font-semibold">Template SPPT</button>
+          <label data-role="KETUA_POKTAN" class="hidden rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 font-semibold cursor-pointer">
+            <i class="fa-solid fa-file-import mr-1"></i>Import SPPT
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="handleImportSpptFile(event)" class="hidden" />
+          </label>
+          <button onclick="exportSpptExcel()" class="rounded-lg bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 font-semibold"><i class="fa-solid fa-file-excel mr-1"></i>Export Excel</button>
+          <button onclick="exportSpptCsv()" class="rounded-lg border border-slate-300 text-slate-700 px-3 py-2 font-semibold"><i class="fa-solid fa-file-csv mr-1"></i>Export CSV</button>
+          <button data-role="KETUA_POKTAN" onclick="openSpptModalById(null)" class="hidden rounded-lg bg-emerald-700 text-white px-4 py-2 font-semibold">+ Input SPPT Baru</button>
+        </div>
+      </div>
+      <input id="q-nop" oninput="renderSppt()" placeholder="Cari NOP, Nama WP, atau Nama Penggarap (contoh: Umar Afandi)..." class="w-full rounded-lg border border-amber-300 px-3.5 py-2 text-xs" />
+      <div id="nop-check-banner" class="hidden rounded-lg px-3 py-2 text-xs font-semibold"></div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y text-xs">
+          <thead class="bg-slate-50 text-slate-500"><tr><th class="p-2.5 text-left">NOP</th><th class="p-2.5 text-left">Nama WP</th><th class="p-2.5 text-right">Luas Induk</th><th class="p-2.5 text-left">Daftar Penggarap &amp; Status</th><th class="p-2.5 text-right">Aksi</th></tr></thead>
+          <tbody id="sppt-body" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB BACKUP DATA -->
+    <section id="sec-backup" data-role="KETUA_POKTAN" class="hidden rounded-2xl bg-white border shadow-sm p-5 space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-base font-bold">Backup Data &amp; Folder Google Drive</h2>
+          <p class="text-xs text-slate-500">Atur jadwal backup otomatis dan simpan file ke folder masing-masing (JSON, CSV, Excel, SPPT).</p>
+        </div>
+        <div class="flex gap-2 text-xs">
+          <button onclick="loadBackupConfigFromServer()" class="rounded-lg border px-3 py-2 font-semibold">Muat Status</button>
+          <button onclick="triggerManualBackup()" class="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 font-semibold">
+            <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Backup Sekarang
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs bg-slate-50 border rounded-xl p-4">
+        <label class="flex items-center gap-2 font-semibold">
+          <input id="bk-enabled" type="checkbox" /> Aktifkan Backup Otomatis
+        </label>
+        <div>
+          <label class="block mb-1 text-slate-600">Frekuensi</label>
+          <select id="bk-freq" class="w-full rounded-lg border px-3 py-2 bg-white">
+            <option value="DAILY">Harian</option>
+            <option value="WEEKLY">Mingguan (Senin)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block mb-1 text-slate-600">Jam Eksekusi (0–23)</label>
+          <input id="bk-hour" type="number" min="0" max="23" value="2" class="w-full rounded-lg border px-3 py-2 bg-white" />
+        </div>
+        <div>
+          <label class="block mb-1 text-slate-600">Simpan N Backup Terakhir</label>
+          <input id="bk-keep" type="number" min="1" max="100" value="14" class="w-full rounded-lg border px-3 py-2 bg-white" />
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button onclick="saveBackupSettings()" class="rounded-lg bg-slate-900 text-white px-4 py-2 text-xs font-semibold">Simpan Pengaturan &amp; Jadwal</button>
+      </div>
+
+      <div id="bk-folders" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs"></div>
+
+      <div class="border rounded-xl overflow-hidden">
+        <div class="px-4 py-2.5 bg-slate-50 border-b text-xs font-bold flex justify-between">
+          <span>Riwayat File Backup Terakhir</span>
+          <span id="bk-last-run" class="text-slate-500 font-normal">-</span>
+        </div>
+        <div id="bk-files" class="divide-y text-xs"></div>
+      </div>
+    </section>
+
+    <!-- AUDIT LOG -->
+    <section id="audit-log-section" data-role="KETUA_POKTAN" class="hidden rounded-2xl bg-white border shadow-sm overflow-hidden">
+      <div class="p-4 bg-slate-50 border-b flex flex-wrap justify-between gap-2">
+        <h2 class="text-sm font-bold">Riwayat Audit Log (Ketua Poktan)</h2>
+        <div class="flex gap-2 text-xs">
+          <input id="audit-date-from" type="date" onchange="renderAuditTable()" class="rounded border px-2 py-1" />
+          <input id="audit-date-to" type="date" onchange="renderAuditTable()" class="rounded border px-2 py-1" />
+          <button onclick="loadAuditLogsFromServer()" class="rounded border px-2.5 py-1 font-semibold">Muat</button>
+          <button onclick="exportAuditLogsCsv()" class="rounded bg-emerald-700 text-white px-2.5 py-1 font-semibold">CSV</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto"><table class="min-w-full text-xs divide-y"><tbody id="audit-table-body" class="divide-y"></tbody></table></div>
+    </section>
+  </main>
+
+  <!-- MODAL PENGATURAN -->
+  <div id="modal-pengaturan" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl rounded-2xl bg-white overflow-hidden shadow-2xl text-xs my-auto">
+      <div class="bg-[#046c4e] text-white px-5 py-4 flex justify-between"><h3 class="font-bold">Pengaturan Profil Poktan, Kios, Harga &amp; Persentase</h3><button onclick="closeModal('modal-pengaturan')" class="text-xl">&times;</button></div>
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input id="cfg-p-nama" placeholder="Nama Poktan" class="rounded border px-3 py-2" />
+          <input id="cfg-p-sk" placeholder="No. Registrasi / SK" class="rounded border px-3 py-2" />
+          <input id="cfg-p-ketua" placeholder="Nama Ketua Poktan" class="rounded border px-3 py-2" />
+          <input id="cfg-p-mt" placeholder="Musim Tanam &amp; Tahun Anggaran" class="rounded border px-3 py-2" />
+          <input id="cfg-p-desa" placeholder="Desa / Kelurahan" class="rounded border px-3 py-2" />
+          <input id="cfg-p-kec" placeholder="Kecamatan / Kabupaten" class="rounded border px-3 py-2" />
+          <input id="cfg-k-nama" placeholder="Nama Kios" class="rounded border px-3 py-2" />
+          <input id="cfg-k-kode" placeholder="Kode KPL" class="rounded border px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div><label class="block mb-1">Harga Urea/kg</label><input id="cfg-h-urea" type="number" class="w-full rounded border px-3 py-2" /></div>
+          <div><label class="block mb-1">Harga Phonska/kg</label><input id="cfg-h-npk" type="number" class="w-full rounded border px-3 py-2" /></div>
+          <div><label class="block mb-1">Harga Organik/kg</label><input id="cfg-h-org" type="number" class="w-full rounded border px-3 py-2" /></div>
+          <div><label class="block mb-1">% Urea</label><input id="cfg-p-urea" type="number" min="0" max="200" class="w-full rounded border px-3 py-2" /></div>
+          <div><label class="block mb-1">% NPK</label><input id="cfg-p-npk" type="number" min="0" max="200" class="w-full rounded border px-3 py-2" /></div>
+          <div><label class="block mb-1">% Organik</label><input id="cfg-p-org" type="number" min="0" max="200" class="w-full rounded border px-3 py-2" /></div>
+        </div>
+        <label class="flex items-center gap-2"><input id="cfg-recalc" type="checkbox" checked /> Hitung ulang jatah 1 tahun seluruh anggota sesuai pola tanam &amp; persentase</label>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
+        <button onclick="closeModal('modal-pengaturan')" class="rounded border px-4 py-1.5">Batal</button>
+        <button onclick="savePengaturan()" class="rounded bg-emerald-700 text-white px-4 py-1.5 font-semibold">Simpan &amp; Sync</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SPPT MULTI-PENGGARAP -->
+  <div id="modal-sppt" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl rounded-2xl bg-white overflow-hidden shadow-2xl text-xs my-auto">
+      <div class="bg-[#046c4e] text-white px-5 py-4 flex justify-between"><h3 id="modal-sppt-title" class="font-bold">Input SPPT PBB (Terintegrasi e-RDKK)</h3><button onclick="closeModal('modal-sppt')" class="text-xl">&times;</button></div>
+      <div class="p-5 space-y-3">
+        <div><label class="block mb-1 font-semibold">Nomor SPPT / NOP*</label><input id="s-nop" oninput="checkDuplicateNopModal()" placeholder="35.18.040.012.005-0123.0" class="w-full rounded border px-3 py-2 font-mono" /><p id="s-nop-warn" class="hidden mt-1 text-red-600 font-semibold"></p></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block mb-1 font-semibold">Nama WP*</label><input id="s-wp" class="w-full rounded border px-3 py-2" /></div>
+          <div><label class="block mb-1 font-semibold">Luas Bumi Induk (m²)*</label><input id="s-luas" type="number" min="1" oninput="updateGarapanSummary()" class="w-full rounded border px-3 py-2" /></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block mb-1 font-semibold">Letak Objek Pajak</label><input id="s-letak" class="w-full rounded border px-3 py-2" /></div>
+          <div><label class="block mb-1 font-semibold">Status Penguasaan Utama*</label><select id="s-status" class="w-full rounded border px-3 py-2"><option value="Pemilik">Pemilik</option><option value="Sewa">Sewa</option><option value="Bagi Hasil">Bagi Hasil</option></select></div>
+        </div>
+        <div class="rounded-xl border bg-slate-50 p-3 space-y-2.5">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div><div class="font-bold text-slate-800">Daftar Petani Penggarap (Bisa &gt; 1 Petani dalam 1 SPPT)</div><div id="s-garapan-summary" class="text-[11px] text-emerald-700 font-medium">Total terbagi: 0 m² (0.00 Ha) · Sisa bidang: 0 m²</div></div>
+            <button type="button" onclick="addGarapanRow()" class="rounded-lg bg-emerald-700 text-white px-3 py-1.5 font-semibold">+ Tambah Penggarap</button>
+          </div>
+          <div id="s-garapan-rows" class="space-y-2"></div>
+          <p id="s-garapan-warn" class="hidden text-[11px] text-amber-700 font-semibold"></p>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
+        <button onclick="closeModal('modal-sppt')" class="rounded border px-4 py-1.5">Batal</button>
+        <button id="btn-save-sppt" onclick="saveSpptForm()" class="rounded bg-emerald-700 text-white px-4 py-1.5 font-semibold">Simpan &amp; Sinkronkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL INPUT / EDIT PENGAMBILAN PUPUK BERSUBSIDI -->
+  <div id="modal-tx" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl rounded-2xl bg-white overflow-hidden shadow-2xl text-xs my-auto">
+      <div class="bg-[#046c4e] text-white px-5 py-4 flex justify-between">
+        <div><h3 id="modal-tx-title" class="font-bold">Input Pengambilan Pupuk Bersubsidi</h3><p class="text-[11px] text-emerald-100">Regulasi 2027: Batas per Musim Tanam sesuai Pola Tanam &amp; Materai Rp 10.000 jika sisa &gt; 50 kg lintas MT</p></div>
+        <button onclick="closeModal('modal-tx')" class="text-xl">&times;</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="space-y-2">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div class="font-bold uppercase text-[11px] text-slate-600">1. Pilih Petani &amp; Musim Tanam Aktif</div>
+            <select id="tx-mt" onchange="onTxPetaniChange()" class="rounded-lg border border-emerald-600 px-2.5 py-1 font-semibold text-emerald-900">
+              <option value="MT 1">MT 1 (Padi - 275 U / 250 N)</option>
+              <option value="MT 2">MT 2 (Jagung - 250 U / 300 N)</option>
+              <option value="MT 3">MT 3 (Jagung - 250 U / 300 N)</option>
+            </select>
+          </div>
+          <input id="tx-search" oninput="filterTxSelect()" placeholder="Ketik nama petani atau NIK untuk cari..." class="w-full rounded-lg border px-3 py-2" />
+          <select id="tx-petani" onchange="onTxPetaniChange()" class="w-full rounded-lg border px-3 py-2 font-medium"></select>
+          <div class="rounded-xl border bg-slate-50 p-3.5 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div><strong id="tx-card-nama">-</strong> <span id="tx-card-nik" class="font-mono text-slate-500"></span></div>
+              <div class="flex gap-1.5"><span id="tx-card-kom" class="rounded bg-emerald-100 text-emerald-800 px-2 py-0.5 font-semibold">Padi</span><span id="tx-card-ha" class="rounded bg-blue-100 text-blue-800 px-2 py-0.5 font-semibold">0.00 Ha</span></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="rounded-lg border bg-white p-2.5"><div class="text-[10px] text-blue-700 font-semibold">Urea (Sisa Total / Batas MT)</div><div id="tx-info-urea" class="font-bold mt-0.5">0 / 0 kg</div></div>
+              <div class="rounded-lg border bg-white p-2.5"><div class="text-[10px] text-emerald-700 font-semibold">NPK (Sisa Total / Batas MT)</div><div id="tx-info-npk" class="font-bold mt-0.5">0 / 0 kg</div></div>
+              <div class="rounded-lg border bg-white p-2.5"><div class="text-[10px] text-amber-700 font-semibold">Organik (Sisa Total / Batas MT)</div><div id="tx-info-org" class="font-bold mt-0.5">0 / 0 kg</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="font-bold uppercase text-[11px] text-slate-600">2. Jumlah Pupuk Yang Diambil Sekarang (KG)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><div class="flex justify-between mb-1"><span>Urea (kg)</span><button type="button" onclick="ambilSemua('urea')" class="text-blue-600 font-semibold">Batas MT</button></div><input id="tx-urea" type="number" min="0" value="0" oninput="calcTx()" class="w-full rounded-lg border px-3 py-2" /></div>
+            <div><div class="flex justify-between mb-1"><span>NPK (kg)</span><button type="button" onclick="ambilSemua('npk')" class="text-emerald-600 font-semibold">Batas MT</button></div><input id="tx-npk" type="number" min="0" value="0" oninput="calcTx()" class="w-full rounded-lg border px-3 py-2" /></div>
+            <div><div class="flex justify-between mb-1"><span>Organik (kg)</span><button type="button" onclick="ambilSemua('org')" class="text-amber-700 font-semibold">Batas MT</button></div><input id="tx-org" type="number" min="0" value="0" oninput="calcTx()" class="w-full rounded-lg border px-3 py-2" /></div>
+          </div>
+
+          <div id="tx-reg-box" class="hidden rounded-xl border border-red-300 bg-red-50 p-3 space-y-2 text-red-900">
+            <div class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation"></i><span>Peringatan Regulasi 2027: Sisa Kuota Musim Lalu &gt; 50 kg</span></div>
+            <p id="tx-reg-text" class="text-[11px]"></p>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label class="flex items-center gap-2 font-semibold cursor-pointer">
+                <input id="tx-pernyataan-check" type="checkbox" onchange="calcTx()" />
+                <span>Petani menandatangani Surat Pernyataan &amp; bersedia Materai Rp 10.000</span>
+              </label>
+              <button type="button" onclick="openSuratPernyataanModal()" class="rounded-lg bg-red-700 text-white px-3 py-1 font-semibold">Buat / Cetak Surat Pernyataan</button>
+            </div>
+          </div>
+
+          <p id="tx-mt-warn" class="hidden text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"></p>
+
+          <div class="rounded-xl bg-amber-50 border border-amber-300 p-3 flex justify-between items-center">
+            <div>
+              <div class="font-bold text-amber-900">Total Biaya Penebusan (HET + Materai Jika Berlaku)</div>
+              <div id="tx-fisik" class="text-[11px] text-amber-800">Total fisik: 0 kg (0.0 Sak @50kg) · Materai: Rp 0</div>
+            </div>
+            <div id="tx-total" class="text-xl font-extrabold text-amber-950">Rp 0</div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="font-bold uppercase text-[11px] text-slate-600">3. Data Verifikasi &amp; Petugas</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block mb-1">Tanggal Penebusan</label><input id="tx-tgl" type="date" class="w-full rounded-lg border px-3 py-2" /></div>
+            <div><label class="block mb-1">Metode Penebusan</label><select id="tx-metode" class="w-full rounded-lg border px-3 py-2"><option>Kartu Tani</option><option>KTP Asli / e-KTP</option><option>Surat Kuasa Ahli Waris</option></select></div>
+            <div><label class="block mb-1">Status Pengambil</label><select id="tx-status-hub" class="w-full rounded-lg border px-3 py-2"><option>Pemilik NIK</option><option>Keluarga / Ahli Waris</option></select></div>
+            <div><label class="block mb-1">Nama Yang Mengambil</label><input id="tx-penerima" class="w-full rounded-lg border px-3 py-2" /></div>
+          </div>
+          <input id="tx-catatan" placeholder="Catatan tambahan (opsional)..." class="w-full rounded-lg border px-3 py-2" />
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
+        <button onclick="closeModal('modal-tx')" class="rounded-lg border px-4 py-2">Batal</button>
+        <button onclick="submitTx(false)" class="rounded-lg border border-emerald-700 text-emerald-700 px-4 py-2 font-semibold">Simpan Data</button>
+        <button onclick="submitTx(true)" class="rounded-lg bg-emerald-700 text-white px-4 py-2 font-semibold">Simpan &amp; Cetak Kuitansi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SURAT PERNYATAAN SISA KUOTA > 50 KG -->
+  <div id="modal-pernyataan" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-xl rounded-2xl bg-white overflow-hidden shadow-2xl text-xs my-auto">
+      <div class="bg-slate-900 text-white px-5 py-4 flex justify-between"><h3 class="font-bold">Surat Pernyataan Pengambilan Sisa Kuota (&gt; 50 kg)</h3><button onclick="closeModal('modal-pernyataan')" class="text-xl">&times;</button></div>
+      <div id="surat-pernyataan-body" class="p-6 space-y-3 leading-relaxed text-slate-800"></div>
+      <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
+        <button onclick="closeModal('modal-pernyataan')" class="rounded-lg border px-4 py-1.5">Tutup</button>
+        <button onclick="printSuratPernyataan()" class="rounded-lg bg-emerald-700 text-white px-4 py-1.5 font-semibold"><i class="fa-solid fa-print mr-1"></i>Cetak Surat Pernyataan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PRATINJAU KUITANSI 58MM -->
+  <div id="modal-receipt" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white overflow-hidden shadow-2xl">
+      <div class="bg-[#046c4e] text-white px-4 py-3 flex justify-between items-center text-xs"><span class="font-bold">Pratinjau Kuitansi (58mm)</span><button onclick="closeModal('modal-receipt')" class="text-lg">&times;</button></div>
+      <div class="p-3 bg-slate-200 flex justify-center overflow-x-auto"><div id="print-area-58mm" class="receipt-58mm"></div></div>
+      <div id="receipt-pdf-filename-info" class="px-4 pt-2 text-[10px] font-mono text-slate-500 break-all"></div>
+      <div class="p-3 border-t flex flex-wrap justify-end gap-2 text-xs">
+        <button onclick="closeModal('modal-receipt')" class="rounded-lg border px-3 py-1.5">Tutup</button>
+        <button id="btn-share-pdf-58" onclick="if(lastReceiptTx) shareReceiptPdf58(lastReceiptTx)" class="rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-3 py-1.5 font-semibold"><i class="fa-solid fa-share-nodes mr-1"></i>Share PDF 58mm</button>
+        <button onclick="if(lastReceiptTx) printStruk58(lastReceiptTx)" class="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-1.5 font-semibold"><i class="fa-solid fa-print mr-1"></i>Cetak 58mm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL INPUT / EDIT ANGGOTA -->
+  <div id="modal-anggota" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-xl rounded-2xl bg-white overflow-hidden shadow-2xl text-xs my-auto">
+      <div class="bg-[#046c4e] text-white px-5 py-4 flex justify-between"><h3 id="modal-anggota-title" class="font-bold">Input Anggota &amp; Akumulasi Pupuk 1 Tahun</h3><button onclick="closeModal('modal-anggota')" class="text-xl">&times;</button></div>
+      <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input id="a-nik" maxlength="16" placeholder="NIK (16 digit)*" class="rounded border px-3 py-2" />
+        <input id="a-kk" maxlength="16" placeholder="No. KK (16 digit)*" class="rounded border px-3 py-2" />
+        <input id="a-nama" placeholder="Nama Lengkap Petani*" class="rounded border px-3 py-2" />
+        <input id="a-ibu" placeholder="Nama Gadis Ibu Kandung*" class="rounded border px-3 py-2" />
+        <select id="a-pola" onchange="recalcAnggotaPreview()" class="rounded border px-3 py-2">
+          <option value="Padi-Jagung-Jagung">Pola: Padi - Jagung - Jagung</option>
+          <option value="Padi-Padi-Jagung">Pola: Padi - Padi - Jagung</option>
+          <option value="Padi-Padi-Padi">Pola: Padi - Padi - Padi</option>
+        </select>
+        <input id="a-ha" type="number" step="0.01" max="2" oninput="recalcAnggotaPreview()" placeholder="Luas Lahan e-RDKK (Ha, maks 2.0)*" class="rounded border px-3 py-2" />
+        <select id="a-status" class="rounded border px-3 py-2">
+          <option value="Aktif">Status: Aktif</option>
+          <option value="Meninggal Dunia">Status: Meninggal Dunia</option>
+          <option value="Sewa Berakhir">Status: Sewa Berakhir</option>
+        </select>
+        <input id="a-nop" placeholder="NOP SPPT Utama (opsional)" class="rounded border px-3 py-2 font-mono" />
+        <div id="a-edit-quota-box" class="hidden sm:col-span-2 rounded-lg border bg-slate-50 p-3 space-y-2">
+          <label class="flex items-center gap-2 font-semibold"><input id="a-recalc-quota" type="checkbox" onchange="toggleManualQuota()" /> Hitung ulang kuota 1 tahun dari Pola &amp; Luas</label>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block text-[10px]">Sisa Urea (kg)</label><input id="a-q-urea" type="number" min="0" class="w-full rounded border px-2 py-1.5 bg-white" /></div>
+            <div><label class="block text-[10px]">Sisa NPK (kg)</label><input id="a-q-npk" type="number" min="0" class="w-full rounded border px-2 py-1.5 bg-white" /></div>
+            <div><label class="block text-[10px]">Sisa Organik (kg)</label><input id="a-q-org" type="number" min="0" class="w-full rounded border px-2 py-1.5 bg-white" /></div>
+          </div>
+        </div>
+        <div id="a-preview" class="sm:col-span-2 rounded-lg bg-emerald-50 border border-emerald-200 p-3 font-semibold text-emerald-900">Jatah 1 Tahun: Urea 0 kg · NPK 0 kg · Organik 0 kg</div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
+        <button onclick="closeModal('modal-anggota')" class="rounded border px-4 py-1.5">Batal</button>
+        <button onclick="saveAnggota()" class="rounded bg-emerald-700 text-white px-4 py-1.5 font-semibold">Simpan Anggota</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL IMPORT -->
+  <div id="modal-import" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white overflow-hidden shadow-2xl text-xs">
+      <div class="bg-[#046c4e] text-white px-5 py-4 flex justify-between"><h3 class="font-bold">Import Massal e-RDKK</h3><button onclick="closeModal('modal-import')" class="text-xl">&times;</button></div>
+      <div class="p-5 space-y-3">
+        <button onclick="downloadTemplate()" class="w-full rounded-lg bg-emerald-700 text-white py-2 font-semibold">Unduh template-rekap-poktan.xlsx</button>
+        <label class="block rounded-xl border-2 border-dashed p-6 text-center cursor-pointer"><div class="font-semibold">Pilih File (.xlsx, .xls, .csv)</div><input type="file" accept=".xlsx,.xls,.csv" onchange="handleImportFile(event)" class="hidden" /></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PIN -->
+  <div id="pin-modal" class="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4">
+    <form onsubmit="handlePinSubmit(event)" class="w-full max-w-sm rounded-2xl bg-white p-6 space-y-3 shadow-2xl">
+      <h2 class="text-base font-bold">Masuk Poktan Maju Bersama</h2>
+      <p class="text-xs text-slate-500">PIN default: KPL <code>112233</code> · Ketua <code>998877</code></p>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="8" required class="w-full rounded-lg border px-3 py-2 text-center tracking-widest" />
+      <p id="pin-error" class="hidden text-xs text-red-600"></p>
+      <button class="w-full rounded-lg bg-[#046c4e] text-white py-2 text-sm font-semibold">Masuk</button>
+    </form>
+  </div>
+
+  <script>
+    const AUTH_KEY = 'erdkk_auth_session';
+    const SNAPSHOT_CACHE_KEY = 'erdkk_last_snapshot_v1';
+    const MATERAI_2027 = 10000;
+    const POLA_TABLE = {
+      'Padi-Jagung-Jagung': [[275,250],[250,300],[250,300]],
+      'Padi-Padi-Jagung': [[275,250],[275,250],[250,300]],
+      'Padi-Padi-Padi': [[275,250],[275,250],[275,250]]
+    };
+    const MT_INDEX = { 'MT 1': 0, 'MT 2': 1, 'MT 3': 2 };
+    const isGAS = typeof google !== 'undefined' && google.script && google.script.run;
+    let auditLogsCache = [], editingSpptId = null, editingTxIndex = null, editingAnggotaIdx = null, lastReceiptTx = null, hasLoadedFromServer = false, loadRetryTimer = null, isSharingPdf58 = false;
+    let state = {
+      profil: {
+        nama: 'Poktan Maju Bersama', sk: '52.01.04.2001.0024', ketua: 'H. Sutrisno Wibowo',
+        desa: 'Desa Karangrejo', kec: 'Kec. Sukomoro, Kab. Nganjuk', mt: 'MT 1 (Rendeng) TA 2027',
+        kplNama: 'UD Tani Sejahtera', kplKode: 'KPL-102',
+        hargaUrea: 2250, hargaNpk: 2300, hargaOrganik: 1000, pctUrea: 100, pctNpk: 100, pctOrganik: 100
+      },
+      anggota: [], sppt: [], spptGarapan: [], transaksi: []
+    };
+
+    const num = (v) => Number(String(v ?? 0).replace(/[^0-9.-]/g, '')) || 0;
+    const idClean = (v) => String(v ?? '').replace(/^'/, '').trim();
+    const rp = (v) => 'Rp ' + num(v).toLocaleString('id-ID');
+    const getSession = () => { try { return JSON.parse(sessionStorage.getItem(AUTH_KEY) || 'null'); } catch { return null; } };
+    const openModal = (id) => document.getElementById(id).classList.remove('hidden');
+    const closeModal = (id) => document.getElementById(id).classList.add('hidden');
+
+    function sanitizeFilePart(v, fallback = 'DATA') {
+      const cleaned = String(v ?? '')
+        .normalize('NFKD')
+        .replace(/[^\w\s-]/g, '')
+        .trim()
+        .replace(/[\s-]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      return cleaned || fallback;
+    }
+
+    function extractMusimTanam(tx) {
+      const match = String(tx?.catatan || '').match(/\[(MT\s*[123])\]/i);
+      if (match) return sanitizeFilePart(match[1].replace(/\s+/g, '-'), 'MT-1');
+      const profilMt = String(state.profil?.mt || '').match(/MT\s*[123]/i);
+      if (profilMt) return sanitizeFilePart(profilMt[0].replace(/\s+/g, '-'), 'MT-1');
+      return sanitizeFilePart(state.profil?.mt || 'MT-1', 'MT-1');
+    }
+
+    function formatTanggalPengambilan(tx) {
+      const raw = String(tx?.tanggal || new Date().toISOString().slice(0, 10)).trim();
+      const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) return `${isoMatch[1]}${isoMatch[2]}${isoMatch[3]}`;
+      const cleaned = raw.replace(/[^\d]/g, '').slice(0, 8);
+      return cleaned || new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    }
+
+    function buildReceiptPdfFileName(tx) {
+      const nama = sanitizeFilePart(tx?.namaPetani || 'Petani', 'Petani');
+      const nik = (idClean(tx?.nikPetani).replace(/\D/g, '')) || 'NIK';
+      const mt = extractMusimTanam(tx);
+      const tgl = formatTanggalPengambilan(tx);
+      return `${nama}_${nik}_${mt}_${tgl}.pdf`;
+    }
+
+    async function generateReceiptPdfBlob58(tx) {
+      if (typeof html2pdf === 'undefined') {
+        throw new Error('Pustaka html2pdf.js belum termuat.');
+      }
+
+      const backdrop = document.createElement('div');
+      backdrop.style.position = 'fixed';
+      backdrop.style.inset = '0';
+      backdrop.style.zIndex = '40';
+      backdrop.style.background = '#ffffff';
+      backdrop.style.opacity = '0.01';
+      backdrop.style.pointerEvents = 'none';
+      backdrop.style.overflow = 'hidden';
+
+      const target = document.createElement('div');
+      target.className = 'receipt-pdf-render';
+      target.style.position = 'relative';
+      target.style.background = '#ffffff';
+      target.style.color = '#111111';
+      target.innerHTML = buildReceipt58Html(tx);
+      backdrop.appendChild(target);
+      document.body.appendChild(backdrop);
+
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+        const pxWidth = Math.max(180, Math.ceil(target.getBoundingClientRect().width || target.scrollWidth || 219));
+        const pxHeight = Math.max(240, Math.ceil(target.getBoundingClientRect().height || target.scrollHeight || 360));
+        const heightMm = Math.max(85, Math.ceil((pxHeight * 58) / pxWidth) + 6);
+
+        const worker = html2pdf()
+          .set({
+            margin: [1, 1, 1, 1],
+            filename: buildReceiptPdfFileName(tx),
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: {
+              scale: 3,
+              useCORS: true,
+              allowTaint: true,
+              logging: false,
+              backgroundColor: '#ffffff',
+              x: 0,
+              y: 0,
+              width: pxWidth,
+              height: pxHeight,
+              windowWidth: pxWidth,
+              windowHeight: pxHeight
+            },
+            jsPDF: {
+              unit: 'mm',
+              format: [58, heightMm],
+              orientation: 'portrait'
+            },
+            pagebreak: { mode: ['avoid-all'] }
+          })
+          .from(target)
+          .toContainer()
+          .toCanvas()
+          .toPdf();
+
+        const pdf = await worker.get('pdf');
+        const blob = pdf.output('blob');
+        if (!blob || blob.size < 500) {
+          throw new Error('Hasil render PDF kosong.');
+        }
+        return blob;
+      } finally {
+        backdrop.remove();
+      }
+    }
+
+    async function shareReceiptPdf58(tx) {
+      if (!tx || isSharingPdf58) return;
+      isSharingPdf58 = true;
+      const btn = document.getElementById('btn-share-pdf-58');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Membuat PDF...';
+      }
+
+      const fileName = buildReceiptPdfFileName(tx);
+      try {
+        const blob = await generateReceiptPdfBlob58(tx);
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          await navigator.share({
+            title: `Kuitansi 58mm - ${tx.namaPetani || 'Petani'}`,
+            text: `Kuitansi Pengambilan Pupuk ${tx.noBukti || ''} (${tx.namaPetani || ''})`,
+            files: [file]
+          });
+          setSyncBadge('PDF 58mm dibagikan', 'ok');
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        setSyncBadge('PDF 58mm diunduh', 'ok');
+        alert(`Perangkat/browser tidak mendukung Share file langsung. PDF telah diunduh sebagai:\n${fileName}`);
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          setSyncBadge('Share dibatalkan', 'ok');
+        } else {
+          setSyncBadge('Gagal buat PDF', 'error');
+          alert('Gagal membuat/membagikan PDF 58mm: ' + (err?.message || err));
+        }
+      } finally {
+        isSharingPdf58 = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml || '<i class="fa-solid fa-share-nodes mr-1"></i>Share PDF 58mm';
+        }
+      }
+    }
+
+    function saveSnapshotFallback() {
+      try {
+        const payload = JSON.stringify({
+          savedAt: new Date().toISOString(),
+          profil: state.profil,
+          anggota: state.anggota,
+          sppt: state.sppt,
+          spptGarapan: state.spptGarapan,
+          transaksi: state.transaksi
+        });
+        sessionStorage.setItem(SNAPSHOT_CACHE_KEY, payload);
+        localStorage.setItem(SNAPSHOT_CACHE_KEY, payload);
+      } catch {}
+    }
+
+    function restoreSnapshotFallback() {
+      try {
+        const raw = sessionStorage.getItem(SNAPSHOT_CACHE_KEY) || localStorage.getItem(SNAPSHOT_CACHE_KEY);
+        if (!raw) return false;
+        const snap = JSON.parse(raw);
+        if (snap.profil) state.profil = { ...state.profil, ...snap.profil };
+        if (Array.isArray(snap.anggota)) state.anggota = snap.anggota;
+        if (Array.isArray(snap.sppt)) state.sppt = snap.sppt;
+        if (Array.isArray(snap.spptGarapan)) state.spptGarapan = snap.spptGarapan;
+        if (Array.isArray(snap.transaksi)) state.transaksi = snap.transaksi;
+        normalizeGarapanState();
+        renderAll();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function hitungKomisiTx(tx) {
+      const kg = num(tx.ureaKg) + num(tx.npkKg) + num(tx.organikKg);
+      const zak = Math.floor(kg / 50);
+      return { kg, zak, kios: zak * 2000, poktan: zak * 2000, ops: zak * 1000, total: zak * 5000 };
+    }
+
+    function akumulasiSetahun(pola, luasHa) {
+      const ha = Math.min(2, Math.max(0, num(luasHa)));
+      const mts = POLA_TABLE[pola] || POLA_TABLE['Padi-Jagung-Jagung'];
+      return {
+        urea: Math.round(mts.reduce((s,[u]) => s + ha*u, 0) * (num(state.profil.pctUrea ?? 100)/100)),
+        npk: Math.round(mts.reduce((s,[,n]) => s + ha*n, 0) * (num(state.profil.pctNpk ?? 100)/100)),
+        organik: Math.round(ha * 500 * 3 * (num(state.profil.pctOrganik ?? 100)/100))
+      };
+    }
+
+    function getMtQuotaCap(anggota, mtKey) {
+      const mtIdx = MT_INDEX[mtKey] ?? 0;
+      const ha = Math.min(2, Math.max(0, num(anggota.luasHa)));
+      const pola = POLA_TABLE[anggota.polaTanam] || POLA_TABLE['Padi-Jagung-Jagung'];
+      const [baseU, baseN] = pola[mtIdx] || pola[0];
+      const baseO = 500;
+
+      const pctU = num(state.profil.pctUrea ?? 100) / 100;
+      const pctN = num(state.profil.pctNpk ?? 100) / 100;
+      const pctO = num(state.profil.pctOrganik ?? 100) / 100;
+
+      const jatahMtU = Math.round(ha * baseU * pctU);
+      const jatahMtN = Math.round(ha * baseN * pctN);
+      const jatahMtO = Math.round(ha * baseO * pctO);
+
+      const usedMtTx = state.transaksi.filter(
+        t => idClean(t.nikPetani) === idClean(anggota.nik) && String(t.catatan || '').includes('[' + mtKey + ']')
+      );
+      const usedU = usedMtTx.reduce((s, t) => s + num(t.ureaKg), 0);
+      const usedN = usedMtTx.reduce((s, t) => s + num(t.npkKg), 0);
+      const usedO = usedMtTx.reduce((s, t) => s + num(t.organikKg), 0);
+
+      return {
+        komoditas: mtIdx === 0 ? 'Padi' : (pola[mtIdx][1] > pola[mtIdx][0] ? 'Jagung' : 'Padi'),
+        urea: Math.max(0, jatahMtU - usedU),
+        npk: Math.max(0, jatahMtN - usedN),
+        organik: Math.max(0, jatahMtO - usedO)
+      };
+    }
+
+    function getCarryoverSisaKg(anggota, mtKey) {
+      const sisaTotal = num(anggota.kuotaUrea) + num(anggota.kuotaNpk) + num(anggota.kuotaOrganik);
+      const cap = getMtQuotaCap(anggota, mtKey);
+      const capTotal = cap.urea + cap.npk + cap.organik;
+      return Math.max(0, sisaTotal - capTotal);
+    }
+
+    function normalizeGarapanState() {
+      if (!Array.isArray(state.spptGarapan)) state.spptGarapan = [];
+      state.sppt.forEach((s) => {
+        const nop = idClean(s.nop), nik = idClean(s.nikPetani);
+        if (nop && nik && !state.spptGarapan.some((g) => idClean(g.nop) === nop && idClean(g.nikPetani) === nik)) {
+          state.spptGarapan.push({ id:'G-'+nop+'-'+nik, nop, nikPetani:nik, luasGarapanM2:num(s.luasM2), statusPenguasaan:s.statusPenguasaan||'Pemilik', catatan:'Migrasi otomatis' });
+        }
+      });
+    }
+    const getGarapanByNop = (nop) => state.spptGarapan.filter((g) => idClean(g.nop) === idClean(nop));
+
+    function switchTab(name) {
+      ['dashboard','riwayat','komisi','anggota','sppt','backup'].forEach((t) => {
+        document.getElementById('sec-'+t).classList.toggle('hidden', t!==name);
+        document.getElementById('tabbtn-'+t).className = t===name ? 'rounded-lg bg-emerald-950/60 text-white px-3.5 py-2 font-semibold' : 'rounded-lg hover:bg-white/10 text-emerald-50 px-3.5 py-2 font-semibold';
+      });
+      if (name === 'komisi') renderKomisi();
+      if (name === 'backup') loadBackupConfigFromServer();
+    }
+
+    function setSyncBadge(msg, type='ok') {
+      const b = document.getElementById('sync-badge'); b.className = 'sync-badge sync-'+type;
+      document.getElementById('sync-indicator').textContent = msg;
+      if (type==='ok') document.getElementById('sync-time').textContent = '· '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+    }
+
+    function applyRolePermissions() {
+      const s = getSession();
+      document.getElementById('pin-modal').classList.toggle('hidden', !!s?.token);
+      document.getElementById('role-badge').textContent = s?.label || 'Belum Login';
+      const isKetua = s?.role === 'KETUA_POKTAN';
+      document.querySelectorAll('[data-role="KETUA_POKTAN"]').forEach((el) => el.classList.toggle('hidden', !isKetua));
+      if (isKetua && hasLoadedFromServer) renderAuditTable();
+    }
+
+    function handlePinSubmit(e) {
+      e.preventDefault();
+      const pin = document.getElementById('pin-input').value, err = document.getElementById('pin-error'); err.classList.add('hidden');
+      if (!isGAS) { sessionStorage.setItem(AUTH_KEY, JSON.stringify({token:'LOCAL',role:'KETUA_POKTAN',label:'Ketua Poktan (Lokal)'})); applyRolePermissions(); refreshSheetsData(1); return; }
+      google.script.run.withSuccessHandler((r)=>{
+        if(!r.ok){err.textContent=r.message;err.classList.remove('hidden');return;}
+        sessionStorage.setItem(AUTH_KEY,JSON.stringify(r));
+        applyRolePermissions();
+        refreshSheetsData(1);
+      }).withFailureHandler((er)=>{err.textContent=er.message;err.classList.remove('hidden');}).verifyRolePin(pin);
+    }
+    function logoutRole() { clearTimeout(loadRetryTimer); sessionStorage.removeItem(AUTH_KEY); hasLoadedFromServer = false; applyRolePermissions(); }
+
+    function refreshSheetsData(attempt = 1) {
+      const s = getSession();
+      if (!s?.token) { applyRolePermissions(); return; }
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('fa-spin');
+      setSyncBadge(attempt > 1 ? `Coba ulang (${attempt})...` : 'Memuat...', 'loading');
+
+      if (!isGAS) {
+        normalizeGarapanState();
+        renderAll();
+        setSyncBadge('Mode Lokal', 'ok');
+        icon.classList.remove('fa-spin');
+        return;
+      }
+
+      let finished = false;
+      clearTimeout(loadRetryTimer);
+      const timer = setTimeout(() => {
+        if (finished) return;
+        finished = true;
+        icon.classList.remove('fa-spin');
+        if (attempt < 2) {
+          loadRetryTimer = setTimeout(() => refreshSheetsData(attempt + 1), 1200);
+          return;
+        }
+        const restored = restoreSnapshotFallback();
+        setSyncBadge(restored ? 'Timeout (Cache)' : 'Timeout muat', 'error');
+      }, 15000);
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          icon.classList.remove('fa-spin');
+          if (!res || !res.ok) {
+            const restored = restoreSnapshotFallback();
+            setSyncBadge(restored ? 'Gagal muat (Cache)' : 'Gagal muat', 'error');
+            return;
+          }
+          if (res.profil && Object.keys(res.profil).length) state.profil = { ...state.profil, ...res.profil };
+          if (Array.isArray(res.anggota)) state.anggota = res.anggota;
+          if (Array.isArray(res.sppt)) state.sppt = res.sppt;
+          state.spptGarapan = Array.isArray(res.spptGarapan) ? res.spptGarapan : [];
+          if (Array.isArray(res.transaksi)) state.transaksi = res.transaksi;
+          if (Array.isArray(res.auditLogs)) auditLogsCache = res.auditLogs;
+          hasLoadedFromServer = true;
+          normalizeGarapanState();
+          saveSnapshotFallback();
+          renderAll();
+          setSyncBadge('Terhubung Sheets', 'ok');
+        })
+        .withFailureHandler((e) => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          icon.classList.remove('fa-spin');
+          const msg = String(e?.message || 'Gagal muat');
+          if (msg.toLowerCase().includes('sesi')) {
+            sessionStorage.removeItem(AUTH_KEY);
+            applyRolePermissions();
+            setSyncBadge('Sesi berakhir', 'error');
+            return;
+          }
+          if (attempt < 2) {
+            loadRetryTimer = setTimeout(() => refreshSheetsData(attempt + 1), 1200);
+            return;
+          }
+          const restored = restoreSnapshotFallback();
+          setSyncBadge(restored ? 'Gagal (Cache)' : 'Gagal muat', 'error');
+        })
+        .loadAllDataFromSheets(s.token);
+    }
+
+    function renderAll() {
+      const p = state.profil;
+      document.getElementById('hdr-poktan').textContent = p.nama || 'Poktan Maju Bersama';
+      document.getElementById('hdr-mt').textContent = p.mt || 'MT 1 (Rendeng) TA 2027';
+      document.getElementById('hdr-lokasi').textContent = `${p.desa || ''}, ${p.kec || ''}`;
+      document.getElementById('hdr-kpl').textContent = `${p.kplNama || 'UD Tani Sejahtera'} (${p.kplKode || 'KPL-102'})`;
+      document.getElementById('hdr-ketua').textContent = p.ketua || 'H. Sutrisno Wibowo';
+
+      document.getElementById('kpi-harga-urea').textContent = rp(p.hargaUrea || 2250)+'/kg';
+      document.getElementById('kpi-harga-npk').textContent = rp(p.hargaNpk || 2300)+'/kg';
+      document.getElementById('dash-pct-info').textContent = `Persentase: U ${p.pctUrea ?? 100}% · N ${p.pctNpk ?? 100}% · O ${p.pctOrganik ?? 100}%`;
+
+      const aktifAnggota = state.anggota.filter(a => (a.statusAnggota || 'Aktif') === 'Aktif');
+      const totalPetani = aktifAnggota.length;
+      const totalHaAnggota = aktifAnggota.reduce((a,b)=>a+num(b.luasHa),0);
+      const totalHaSppt = state.sppt.reduce((a,b)=>a+num(b.luasM2),0)/10000;
+      document.getElementById('kpi-petani').textContent = totalPetani;
+      document.getElementById('kpi-ha').textContent = (totalPetani ? totalHaAnggota : totalHaSppt).toFixed(2)+' Ha';
+      document.getElementById('kpi-ha-note').textContent = `SPPT terdata: ${totalHaSppt.toFixed(2)} Ha (${state.sppt.length} bidang · ${state.anggota.length} total record)`;
+
+      const calcMetric = (used, rem) => {
+        const u = Math.max(0, num(used)), r = Math.max(0, num(rem)), tot = u + r;
+        return { u, r, tot, pct: tot ? Math.round((u / tot) * 100) : 0 };
+      };
+      const uM = calcMetric(state.transaksi.reduce((a,b)=>a+num(b.ureaKg),0), aktifAnggota.reduce((a,b)=>a+num(b.kuotaUrea),0));
+      const nM = calcMetric(state.transaksi.reduce((a,b)=>a+num(b.npkKg),0), aktifAnggota.reduce((a,b)=>a+num(b.kuotaNpk),0));
+      const oM = calcMetric(state.transaksi.reduce((a,b)=>a+num(b.organikKg),0), aktifAnggota.reduce((a,b)=>a+num(b.kuotaOrganik),0));
+
+      document.getElementById('kpi-urea-pct').textContent = uM.pct+'%';
+      document.getElementById('kpi-urea-ratio').textContent = `${uM.u} / ${uM.tot} kg`;
+      document.getElementById('kpi-urea-bar').style.width = Math.min(100,uM.pct)+'%';
+      document.getElementById('kpi-urea-rem').textContent = uM.r+' kg';
+      document.getElementById('kpi-urea-sak').textContent = `(${(uM.r/50).toFixed(1)} Sak)`;
+
+      document.getElementById('kpi-npk-pct').textContent = nM.pct+'%';
+      document.getElementById('kpi-npk-ratio').textContent = `${nM.u} / ${nM.tot} kg`;
+      document.getElementById('kpi-npk-bar').style.width = Math.min(100,nM.pct)+'%';
+      document.getElementById('kpi-npk-rem').textContent = nM.r+' kg';
+      document.getElementById('kpi-npk-sak').textContent = `(${(nM.r/50).toFixed(1)} Sak)`;
+
+      const totalRupiah = state.transaksi.reduce((a,b)=>a+num(b.totalRupiah),0);
+      const totalTx = state.transaksi.length;
+      const totalFisikKg = state.transaksi.reduce((a,b)=>a+num(b.ureaKg)+num(b.npkKg)+num(b.organikKg),0);
+      document.getElementById('kpi-rp').textContent = rp(totalRupiah);
+      document.getElementById('kpi-tx-count').textContent = totalTx + ' Transaksi';
+      document.getElementById('kpi-tx-fisik').textContent = `${totalFisikKg.toLocaleString('id-ID')} kg (${(totalFisikKg/50).toFixed(1)} Sak)`;
+
+      const barRow = (lbl, m, color) => `<div><div class="flex justify-between mb-1"><span><strong>${lbl}</strong>: serapan ${m.u}/${m.tot} kg (${m.pct}%)</span><span>Sisa: <strong>${m.r} kg</strong> (${(m.r/50).toFixed(1)} Sak)</span></div><div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ${color}" style="width:${Math.min(100,m.pct)}%"></div></div></div>`;
+      document.getElementById('dash-bars').innerHTML = barRow('Urea',uM,'bg-blue-600')+barRow('NPK Phonska',nM,'bg-emerald-600')+barRow('Organik',oM,'bg-amber-500');
+      document.getElementById('dash-pola-breakdown').innerHTML = Object.keys(POLA_TABLE).map((pola)=>`<div class="rounded-lg border bg-slate-50 p-2.5"><div class="text-[10px] text-slate-500">${pola}</div><div class="text-sm font-bold">${aktifAnggota.filter(a=>(a.polaTanam||'Padi-Jagung-Jagung')===pola).length} Petani</div></div>`).join('');
+      document.getElementById('dash-profil-box').innerHTML = `<div><strong>${p.nama}</strong> (SK: ${p.sk||'-'})</div><div>Ketua: ${p.ketua||'-'}</div><div>Kios: ${p.kplNama||'-'} [${p.kplKode||'-'}]</div>`;
+      const claimedNops = new Set(state.spptGarapan.map(g=>idClean(g.nop)).filter(Boolean));
+      const claimed = state.sppt.filter(s=>claimedNops.has(idClean(s.nop)) || !!idClean(s.nikPetani)).length;
+      document.getElementById('dash-sppt-summary').textContent = `SPPT PBB: ${state.sppt.length} bidang (${claimed} terhubung petani, ${state.sppt.length-claimed} cadangan · ${state.spptGarapan.length} alokasi garapan).`;
+
+      const komAgg = state.transaksi.reduce((acc, t) => { const k = hitungKomisiTx(t); acc.zak+=k.zak; acc.kios+=k.kios; acc.poktan+=k.poktan; acc.ops+=k.ops; acc.total+=k.total; return acc; }, {zak:0,kios:0,poktan:0,ops:0,total:0});
+      document.getElementById('dash-kom-total').textContent = rp(komAgg.total);
+      document.getElementById('dash-kom-zak').textContent = `${komAgg.zak} Zak (@50kg)`;
+      document.getElementById('dash-kom-kios').textContent = rp(komAgg.kios);
+      document.getElementById('dash-kom-poktan').textContent = rp(komAgg.poktan);
+      document.getElementById('dash-kom-ops').textContent = rp(komAgg.ops);
+
+      renderRiwayat(); renderKomisi(); renderAnggota(); renderSppt(); renderAuditTable();
+    }
+
+    function loadBackupConfigFromServer() {
+      const s = getSession();
+      if (!s?.token || s.role !== 'KETUA_POKTAN' || !isGAS) return;
+      setSyncBadge('Memuat backup...', 'loading');
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res?.config) renderBackupUI(res.config);
+          setSyncBadge('Terhubung Sheets', 'ok');
+        })
+        .withFailureHandler((err) => setSyncBadge(err?.message || 'Gagal muat backup', 'error'))
+        .getBackupConfig(s.token);
+    }
+
+    function saveBackupSettings() {
+      const s = getSession();
+      if (!s?.token || s.role !== 'KETUA_POKTAN') return alert('Khusus Ketua Poktan.');
+      const payload = {
+        enabled: document.getElementById('bk-enabled').checked,
+        frequency: document.getElementById('bk-freq').value,
+        hour: num(document.getElementById('bk-hour').value),
+        keepCount: num(document.getElementById('bk-keep').value)
+      };
+      if (!isGAS) return alert('Mode lokal: simpan jadwal memerlukan Google Apps Script.');
+      setSyncBadge('Menyimpan jadwal...', 'loading');
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res?.config) renderBackupUI(res.config);
+          setSyncBadge('Jadwal tersimpan', 'ok');
+          alert('Pengaturan backup otomatis & folder Drive berhasil disimpan.');
+        })
+        .withFailureHandler((err) => setSyncBadge(err?.message || 'Gagal simpan jadwal', 'error'))
+        .saveBackupConfig(s.token, payload);
+    }
+
+    function triggerManualBackup() {
+      const s = getSession();
+      if (!s?.token || s.role !== 'KETUA_POKTAN') return alert('Khusus Ketua Poktan.');
+      if (!isGAS) return alert('Mode lokal: backup ke Drive memerlukan Google Apps Script.');
+      setSyncBadge('Membackup ke Drive...', 'loading');
+      const snapshot = {
+        exportedAt: new Date().toISOString(),
+        profil: state.profil,
+        anggota: state.anggota,
+        sppt: state.sppt,
+        spptGarapan: state.spptGarapan,
+        transaksi: state.transaksi
+      };
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res?.config) renderBackupUI(res.config);
+          setSyncBadge('Backup selesai', 'ok');
+          alert(`Backup berhasil (${(res?.files || []).length} file tersimpan di Google Drive).`);
+        })
+        .withFailureHandler((err) => setSyncBadge(err?.message || 'Gagal backup', 'error'))
+        .runBackupNow(s.token, { snapshot });
+    }
+
+    function renderBackupUI(cfg) {
+      document.getElementById('bk-enabled').checked = !!cfg.enabled;
+      document.getElementById('bk-freq').value = cfg.frequency || 'DAILY';
+      document.getElementById('bk-hour').value = cfg.hour ?? 2;
+      document.getElementById('bk-keep').value = cfg.keepCount ?? 14;
+      document.getElementById('bk-last-run').textContent = cfg.lastRunAt ? `Terakhir: ${cfg.lastRunAt} · ${cfg.lastStatus || ''}` : 'Belum pernah backup';
+
+      const f = cfg.folders || {};
+      const folderCards = [
+        ['Root Poktan', f.rootUrl],
+        ['JSON Snapshot', f.jsonUrl],
+        ['CSV Rekap', f.csvUrl],
+        ['Excel (.xlsx)', f.xlsxUrl],
+        ['SPPT PBB', f.spptUrl]
+      ];
+      document.getElementById('bk-folders').innerHTML = folderCards.map(([lbl, url]) =>
+        url
+          ? `<a href="${url}" target="_blank" rel="noopener" class="rounded-xl border p-3 hover:border-emerald-600 bg-emerald-50/40 font-semibold text-emerald-900 flex justify-between items-center"><span>${lbl}</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a>`
+          : `<div class="rounded-xl border p-3 bg-slate-50 text-slate-400">${lbl} (belum dibuat)</div>`
+      ).join('');
+
+      const files = Array.isArray(cfg.lastFiles) ? cfg.lastFiles : [];
+      document.getElementById('bk-files').innerHTML = files.length
+        ? files.map(item => `<div class="px-4 py-2.5 flex justify-between items-center gap-2"><div><span class="rounded bg-slate-100 px-2 py-0.5 mr-2 font-mono text-[10px]">${item.folder}</span><span class="font-medium">${item.name}</span></div>${item.url ? `<a href="${item.url}" target="_blank" rel="noopener" class="text-emerald-700 font-semibold">Buka</a>` : ''}</div>`).join('')
+        : '<div class="px-4 py-4 text-slate-400">Belum ada file backup tercatat.</div>';
+    }
+
+    function renderKomisi() {
+      const from = document.getElementById('kom-from')?.value || '', to = document.getElementById('kom-to')?.value || '';
+      const list = state.transaksi.filter(t => { const d = String(t.tanggal||'').slice(0,10); return (!from||d>=from)&&(!to||d<=to); });
+      const agg = list.reduce((acc, t) => { const k = hitungKomisiTx(t); acc.kg+=k.kg; acc.zak+=k.zak; acc.kios+=k.kios; acc.poktan+=k.poktan; acc.ops+=k.ops; acc.total+=k.total; return acc; }, {kg:0,zak:0,kios:0,poktan:0,ops:0,total:0});
+      document.getElementById('kom-zak-total').textContent = `${agg.zak} Zak`;
+      document.getElementById('kom-kg-total').textContent = `${agg.kg.toLocaleString('id-ID')} kg fisik`;
+      document.getElementById('kom-grand-total').textContent = rp(agg.total);
+      document.getElementById('kom-kios-total').textContent = rp(agg.kios);
+      document.getElementById('kom-poktan-total').textContent = rp(agg.poktan);
+      document.getElementById('kom-ops-total').textContent = rp(agg.ops);
+      document.getElementById('kom-body').innerHTML = list.map(t => { const k = hitungKomisiTx(t); return `<tr><td class="px-4 py-2.5"><strong>${t.noBukti}</strong><div class="text-[10px] text-slate-400">${t.tanggal}</div></td><td class="px-4 py-2.5">${t.namaPetani}</td><td class="px-4 py-2.5 text-right">${k.kg} kg</td><td class="px-4 py-2.5 text-right font-semibold">${k.zak}</td><td class="px-4 py-2.5 text-right text-blue-700">${rp(k.kios)}</td><td class="px-4 py-2.5 text-right text-emerald-700">${rp(k.poktan)}</td><td class="px-4 py-2.5 text-right text-amber-700">${rp(k.ops)}</td><td class="px-4 py-2.5 text-right font-bold">${rp(k.total)}</td></tr>`; }).join('') || '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Belum ada transaksi komisi pada periode ini.</td></tr>';
+    }
+    function exportKomisiCsv() {
+      const esc=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,x=>"'"+x).replace(/"/g,'""')+'"';
+      const lines=[['No Bukti','Tanggal','Petani','Fisik (kg)','Zak (@50kg)','Komisi Kios','Komisi Poktan','Komisi Ops','Total Komisi'].map(esc).join(','),...state.transaksi.map(t=>{const k=hitungKomisiTx(t);return[t.noBukti,t.tanggal,t.namaPetani,k.kg,k.zak,k.kios,k.poktan,k.ops,k.total].map(esc).join(',');})];
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'})); a.download='komisi-penjualan-poktan.csv'; a.click();
+    }
+
+    function openPengaturanModal() {
+      const p = state.profil, keys = ['nama','sk','ketua','mt','desa','kec','kplNama','kplKode'];
+      ['cfg-p-nama','cfg-p-sk','cfg-p-ketua','cfg-p-mt','cfg-p-desa','cfg-p-kec','cfg-k-nama','cfg-k-kode'].forEach((id,i)=>{ document.getElementById(id).value=p[keys[i]]||''; });
+      document.getElementById('cfg-h-urea').value=p.hargaUrea??2250; document.getElementById('cfg-h-npk').value=p.hargaNpk??2300; document.getElementById('cfg-h-org').value=p.hargaOrganik??1000;
+      document.getElementById('cfg-p-urea').value=p.pctUrea??100; document.getElementById('cfg-p-npk').value=p.pctNpk??100; document.getElementById('cfg-p-org').value=p.pctOrganik??100;
+      openModal('modal-pengaturan');
+    }
+    function savePengaturan() {
+      Object.assign(state.profil,{nama:document.getElementById('cfg-p-nama').value.trim(),sk:document.getElementById('cfg-p-sk').value.trim(),ketua:document.getElementById('cfg-p-ketua').value.trim(),mt:document.getElementById('cfg-p-mt').value.trim(),desa:document.getElementById('cfg-p-desa').value.trim(),kec:document.getElementById('cfg-p-kec').value.trim(),kplNama:document.getElementById('cfg-k-nama').value.trim(),kplKode:document.getElementById('cfg-k-kode').value.trim(),hargaUrea:num(document.getElementById('cfg-h-urea').value),hargaNpk:num(document.getElementById('cfg-h-npk').value),hargaOrganik:num(document.getElementById('cfg-h-org').value),pctUrea:num(document.getElementById('cfg-p-urea').value),pctNpk:num(document.getElementById('cfg-p-npk').value),pctOrganik:num(document.getElementById('cfg-p-org').value)});
+      if(document.getElementById('cfg-recalc').checked)state.anggota.forEach(a=>{const c=akumulasiSetahun(a.polaTanam||'Padi-Jagung-Jagung',a.luasHa);a.kuotaUrea=c.urea;a.kuotaNpk=c.npk;a.kuotaOrganik=c.organik;});
+      saveSnapshotFallback(); renderAll(); closeModal('modal-pengaturan'); syncFull('PENGATURAN_PROFIL_ALOKASI');
+    }
+
+    function renderGarapanRowsUI(rows) {
+      const container = document.getElementById('s-garapan-rows');
+      const optionsHtml = '<option value="">-- Pilih Petani --</option>' + state.anggota.map(a=>`<option value="${idClean(a.nik)}">${a.nama} (${idClean(a.nik)})</option>`).join('');
+      container.innerHTML = rows.map((r, i) => `<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white border rounded-lg p-2" data-garapan-row="${i}"><select class="g-nik sm:col-span-5 rounded border px-2 py-1.5" onchange="updateGarapanSummary()">${optionsHtml}</select><input type="number" min="1" step="1" value="${num(r.luasGarapanM2)}" placeholder="Luas (m²)" oninput="updateGarapanSummary()" class="g-luas sm:col-span-3 rounded border px-2 py-1.5" /><select class="g-status sm:col-span-3 rounded border px-2 py-1.5"><option value="Pemilik" ${r.statusPenguasaan==='Pemilik'?'selected':''}>Pemilik</option><option value="Sewa" ${r.statusPenguasaan==='Sewa'?'selected':''}>Sewa</option><option value="Bagi Hasil" ${r.statusPenguasaan==='Bagi Hasil'?'selected':''}>Bagi Hasil</option></select><button type="button" onclick="removeGarapanRow(${i})" class="sm:col-span-1 rounded border border-red-200 text-red-600 py-1.5 font-bold">&times;</button></div>`).join('');
+      const selects = container.querySelectorAll('.g-nik');
+      rows.forEach((r, i) => { if (selects[i]) selects[i].value = idClean(r.nikPetani); });
+      updateGarapanSummary();
+    }
+    function addGarapanRow() { const cur=collectGarapanRowsFromUI(), tot=num(document.getElementById('s-luas').value), used=cur.reduce((s,r)=>s+num(r.luasGarapanM2),0); cur.push({nikPetani:'',luasGarapanM2:Math.max(0,tot-used),statusPenguasaan:document.getElementById('s-status').value||'Sewa'}); renderGarapanRowsUI(cur); }
+    function removeGarapanRow(idx) { const cur=collectGarapanRowsFromUI(); cur.splice(idx,1); renderGarapanRowsUI(cur); }
+    function collectGarapanRowsFromUI() { return Array.from(document.querySelectorAll('#s-garapan-rows [data-garapan-row]')).map(el=>({nikPetani:idClean(el.querySelector('.g-nik').value),luasGarapanM2:num(el.querySelector('.g-luas').value),statusPenguasaan:el.querySelector('.g-status').value||'Pemilik'})); }
+    function updateGarapanSummary() {
+      const tot=num(document.getElementById('s-luas').value), rows=collectGarapanRowsFromUI(), used=rows.reduce((s,r)=>s+num(r.luasGarapanM2),0);
+      document.getElementById('s-garapan-summary').textContent = `Total terbagi: ${used.toLocaleString('id-ID')} m² (${(used/10000).toFixed(2)} Ha) · Sisa bidang: ${(tot-used).toLocaleString('id-ID')} m²`;
+      const warn=document.getElementById('s-garapan-warn');
+      if(tot>0&&used>tot){warn.textContent=`Perhatian: Total garapan (${used.toLocaleString('id-ID')} m²) melebihi luas induk SPPT (${tot.toLocaleString('id-ID')} m²).`;warn.classList.remove('hidden');}else warn.classList.add('hidden');
+    }
+
+    function openSpptModalById(spptId) {
+      editingSpptId = spptId;
+      const editIdx = spptId ? state.sppt.findIndex(s => String(s.id) === String(spptId)) : -1;
+      if (editIdx !== -1 && state.sppt[editIdx]) {
+        const it = state.sppt[editIdx];
+        document.getElementById('modal-sppt-title').textContent = 'Edit SPPT PBB (Multi-Penggarap)';
+        document.getElementById('s-nop').value = idClean(it.nop); document.getElementById('s-wp').value = it.namaWp||'';
+        document.getElementById('s-luas').value = num(it.luasM2); document.getElementById('s-letak').value = it.letakObjek||'';
+        document.getElementById('s-status').value = it.statusPenguasaan||'Pemilik';
+        const ex = getGarapanByNop(it.nop);
+        renderGarapanRowsUI(ex.length ? ex : (it.nikPetani ? [{nikPetani:idClean(it.nikPetani),luasGarapanM2:num(it.luasM2),statusPenguasaan:it.statusPenguasaan||'Pemilik'}] : []));
+      } else {
+        editingSpptId = null;
+        document.getElementById('modal-sppt-title').textContent = 'Input SPPT PBB (Terintegrasi e-RDKK)';
+        ['s-nop','s-wp','s-luas','s-letak'].forEach(id=>document.getElementById(id).value='');
+        document.getElementById('s-status').value='Pemilik';
+        renderGarapanRowsUI([{nikPetani:'',luasGarapanM2:0,statusPenguasaan:'Pemilik'}]);
+      }
+      document.getElementById('s-nop-warn').classList.add('hidden'); document.getElementById('btn-save-sppt').disabled = false; openModal('modal-sppt');
+    }
+
+    function checkDuplicateNopModal() {
+      const nop=idClean(document.getElementById('s-nop').value), warn=document.getElementById('s-nop-warn'), btn=document.getElementById('btn-save-sppt');
+      if(!nop){warn.classList.add('hidden');btn.disabled=false;return;}
+      const dup=state.sppt.find(s=>idClean(s.nop)===nop && String(s.id)!==String(editingSpptId));
+      if(dup){warn.textContent=`NOP ganda! Sudah terdaftar atas WP "${dup.namaWp}".`;warn.classList.remove('hidden');btn.disabled=true;}
+      else{warn.classList.add('hidden');btn.disabled=false;}
+    }
+
+    function saveSpptForm() {
+      const s=getSession(); if(!s?.token) return alert('Sesi login tidak ditemukan.');
+      const nop=idClean(document.getElementById('s-nop').value), wp=document.getElementById('s-wp').value.trim(), luas=num(document.getElementById('s-luas').value);
+      const statusPenguasaan=document.getElementById('s-status').value;
+      if(!nop||!wp||luas<=0) return alert('NOP, Nama WP, dan Luas m² wajib diisi.');
+      if(state.sppt.some(x=>idClean(x.nop)===nop && String(x.id)!==String(editingSpptId))) return alert('NOP ganda diblokir.');
+
+      const editIdx = editingSpptId ? state.sppt.findIndex(x => String(x.id) === String(editingSpptId)) : -1;
+      const mergedByNik={};
+      collectGarapanRowsFromUI().filter(r=>r.nikPetani&&r.luasGarapanM2>0).forEach(r=>{mergedByNik[r.nikPetani]=mergedByNik[r.nikPetani]?{...mergedByNik[r.nikPetani],luasGarapanM2:mergedByNik[r.nikPetani].luasGarapanM2+r.luasGarapanM2}:{...r};});
+      const finalGarapan=Object.values(mergedByNik).map((r,i)=>({id:'G-'+nop+'-'+r.nikPetani+'-'+i,nop,nikPetani:r.nikPetani,luasGarapanM2:r.luasGarapanM2,statusPenguasaan:r.statusPenguasaan||statusPenguasaan,catatan:Object.keys(mergedByNik).length>1?'Multi-petani':'Tunggal'}));
+      const primaryNik=finalGarapan[0]?.nikPetani||'';
+      const item={id:editIdx!==-1?state.sppt[editIdx].id:'S-'+Date.now(),nop,luasM2:luas,namaWp:wp,letakObjek:document.getElementById('s-letak').value.trim(),statusPenguasaan:finalGarapan[0]?.statusPenguasaan||statusPenguasaan,nikPetani:primaryNik,statusKlaim:finalGarapan.length>1?`Bersama (${finalGarapan.length} Petani)`:(primaryNik?'Terhubung Petani':'Cadangan'),riwayatMutasi:editIdx!==-1?'Edit Multi-Penggarap':'Input Baru'};
+      const oldNop=editIdx!==-1?idClean(state.sppt[editIdx].nop):nop;
+      if(editIdx!==-1)state.sppt[editIdx]=item; else state.sppt.push(item);
+      state.spptGarapan=state.spptGarapan.filter(g=>idClean(g.nop)!==oldNop && idClean(g.nop)!==nop).concat(finalGarapan);
+      new Set(finalGarapan.map(g=>g.nikPetani)).forEach(nik=>{const p=state.anggota.find(a=>idClean(a.nik)===nik);if(p){const ha=state.spptGarapan.filter(g=>idClean(g.nikPetani)===nik).reduce((sum,g)=>sum+num(g.luasGarapanM2),0)/10000;if(ha>0)p.luasHa=Math.min(2,ha);const c=akumulasiSetahun(p.polaTanam||'Padi-Jagung-Jagung',p.luasHa);p.kuotaUrea=c.urea;p.kuotaNpk=c.npk;p.kuotaOrganik=c.organik;}});
+      editingSpptId = null;
+      saveSnapshotFallback(); renderAll(); closeModal('modal-sppt');
+      if(isGAS)google.script.run.withSuccessHandler(loadAuditLogsFromServer).saveSpptMutationWithAudit(s.token,{mutationType:editIdx!==-1?'MUTASI_SPPT':'INPUT_SPPT',spptItem:item,garapanItemList:finalGarapan,spptList:state.sppt,spptGarapanList:state.spptGarapan,anggotaList:state.anggota,reason:statusPenguasaan});
+    }
+
+    function deleteSpptById(spptId) {
+      const s=getSession(); if(!s?.token) return;
+      const idx = state.sppt.findIndex(x => String(x.id) === String(spptId));
+      const item=state.sppt[idx]; if(!item||!confirm('Hapus SPPT '+item.nop+'?')) return;
+      const nop=idClean(item.nop); state.sppt.splice(idx,1); state.spptGarapan=state.spptGarapan.filter(g=>idClean(g.nop)!==nop); saveSnapshotFallback(); renderAll();
+      if(isGAS)google.script.run.withSuccessHandler(loadAuditLogsFromServer).saveSpptMutationWithAudit(s.token,{mutationType:'HAPUS_SPPT',spptItem:item,spptList:state.sppt,spptGarapanList:state.spptGarapan,reason:'Hapus dari UI'});
+    }
+
+    function buildSpptExportRows() {
+      const rows = [];
+      state.sppt.forEach((s) => {
+        const nop = idClean(s.nop), garapan = getGarapanByNop(nop);
+        if (!garapan.length) rows.push({'Nomor SPPT / NOP':nop,'Nama WP':s.namaWp||'','Luas Induk (m2)':num(s.luasM2),'Letak Objek':s.letakObjek||'','Status Utama':s.statusPenguasaan||'Pemilik','NIK Penggarap':'','Nama Penggarap':'','Status Penguasaan':'Cadangan','Luas Garapan (m2)':0});
+        else garapan.forEach((g)=>{const pet=state.anggota.find(a=>idClean(a.nik)===idClean(g.nikPetani));rows.push({'Nomor SPPT / NOP':nop,'Nama WP':s.namaWp||'','Luas Induk (m2)':num(s.luasM2),'Letak Objek':s.letakObjek||'','Status Utama':s.statusPenguasaan||'Pemilik','NIK Penggarap':idClean(g.nikPetani),'Nama Penggarap':pet?.nama||'','Status Penguasaan':g.statusPenguasaan||'Pemilik','Luas Garapan (m2)':num(g.luasGarapanM2)});});
+      });
+      return rows;
+    }
+    function downloadSpptTemplate() { const ws=XLSX.utils.aoa_to_sheet([['Nomor SPPT / NOP','Nama WP','Luas Induk (m2)','Letak Objek','NIK Penggarap','Status Penguasaan','Luas Garapan (m2)']]); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'SPPT'); XLSX.writeFile(wb,'template-sppt-pbb.xlsx'); }
+    function exportSpptExcel() { const rows=buildSpptExportRows(); const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'Nomor SPPT / NOP':'','Nama WP':'','Luas Induk (m2)':0,'Letak Objek':'','Status Utama':'','NIK Penggarap':'','Nama Penggarap':'','Status Penguasaan':'','Luas Garapan (m2)':0}]); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'SPPT_PBB'); XLSX.writeFile(wb,'data-sppt-pbb.xlsx'); }
+    function exportSpptCsv() { const rows=buildSpptExportRows(); const headers=['Nomor SPPT / NOP','Nama WP','Luas Induk (m2)','Letak Objek','Status Utama','NIK Penggarap','Nama Penggarap','Status Penguasaan','Luas Garapan (m2)']; const esc=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,x=>"'"+x).replace(/"/g,'""')+'"'; const lines=[headers.map(esc).join(','),...rows.map(r=>headers.map(h=>esc(r[h])).join(','))]; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'})); a.download='data-sppt-pbb.csv'; a.click(); }
+    function handleImportSpptFile(e) {
+      const f=e.target.files[0]; if(!f) return; const reader=new FileReader();
+      reader.onload=(ev)=>{const wb=XLSX.read(ev.target.result,{type:'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});let imported=0;rows.forEach((r,i)=>{const nop=idClean(r['Nomor SPPT / NOP']||r['NOP']);if(!nop)return;const wp=String(r['Nama WP']||'').trim()||'WP Import',luasInduk=num(r['Luas Induk (m2)']||r['Luas Bumi (m2)']||r['Luas Garapan (m2)']||0),nik=idClean(r['NIK Penggarap']||r['NIK']),status=String(r['Status Penguasaan']||r['Status Utama']||'Pemilik').trim(),luasGarapan=num(r['Luas Garapan (m2)']||luasInduk);let sp=state.sppt.find(x=>idClean(x.nop)===nop);if(!sp){sp={id:'S-'+Date.now()+'-'+i,nop,luasM2:luasInduk||luasGarapan,namaWp:wp,letakObjek:String(r['Letak Objek']||'').trim(),statusPenguasaan:status,nikPetani:nik,statusKlaim:nik?'Terhubung Petani':'Cadangan',riwayatMutasi:'Import SPPT'};state.sppt.push(sp);}else if(luasInduk>0)sp.luasM2=luasInduk;if(nik&&luasGarapan>0){const ex=state.spptGarapan.find(g=>idClean(g.nop)===nop&&idClean(g.nikPetani)===nik);if(ex){ex.luasGarapanM2=luasGarapan;ex.statusPenguasaan=status;}else state.spptGarapan.push({id:'G-'+Date.now()+'-'+i,nop,nikPetani:nik,luasGarapanM2:luasGarapan,statusPenguasaan:status,catatan:'Import SPPT'});}imported++;});e.target.value='';saveSnapshotFallback();renderAll();syncFull('IMPORT_SPPT',f.name);alert(`Import SPPT selesai (${imported} baris diproses).`);};
+      reader.readAsArrayBuffer(f);
+    }
+
+    function toggleManualQuota(){const auto=document.getElementById('a-recalc-quota').checked;['a-q-urea','a-q-npk','a-q-org'].forEach(id=>{document.getElementById(id).disabled=auto;});if(auto)recalcAnggotaPreview();}
+    function openAnggotaModal(editIdx=null){editingAnggotaIdx=editIdx;const isEdit=editIdx!==null&&state.anggota[editIdx];document.getElementById('modal-anggota-title').textContent=isEdit?'Edit Anggota & Kuota e-RDKK':'Input Anggota & Akumulasi Pupuk 1 Tahun';document.getElementById('a-edit-quota-box').classList.toggle('hidden',!isEdit);if(isEdit){const a=state.anggota[editIdx];document.getElementById('a-nik').value=idClean(a.nik);document.getElementById('a-kk').value=idClean(a.noKk||'');document.getElementById('a-nama').value=a.nama||'';document.getElementById('a-ibu').value=a.namaIbu||'';document.getElementById('a-pola').value=a.polaTanam||'Padi-Jagung-Jagung';document.getElementById('a-ha').value=num(a.luasHa);document.getElementById('a-status').value=a.statusAnggota||'Aktif';const g=state.spptGarapan.find(x=>idClean(x.nikPetani)===idClean(a.nik));document.getElementById('a-nop').value=g?idClean(g.nop):'';document.getElementById('a-recalc-quota').checked=false;document.getElementById('a-q-urea').value=num(a.kuotaUrea);document.getElementById('a-q-npk').value=num(a.kuotaNpk);document.getElementById('a-q-org').value=num(a.kuotaOrganik);toggleManualQuota();}else{['a-nik','a-kk','a-nama','a-ibu','a-ha','a-nop'].forEach(id=>document.getElementById(id).value='');document.getElementById('a-pola').value='Padi-Jagung-Jagung';document.getElementById('a-status').value='Aktif';}recalcAnggotaPreview();openModal('modal-anggota');}
+    function recalcAnggotaPreview(){const c=akumulasiSetahun(document.getElementById('a-pola').value,document.getElementById('a-ha').value);document.getElementById('a-preview').textContent=`Jatah 1 Tahun: Urea ${c.urea} kg · NPK ${c.npk} kg · Organik ${c.organik} kg`;}
+    function saveAnggota(){const nik=idClean(document.getElementById('a-nik').value),nama=document.getElementById('a-nama').value.trim(),pola=document.getElementById('a-pola').value,ha=num(document.getElementById('a-ha').value),statusAnggota=document.getElementById('a-status').value||'Aktif';if(!/^\d{16}$/.test(nik)||!nama||ha<=0||ha>2)return alert('Cek NIK 16 digit, Nama, dan Luas (maks 2.0 Ha).');const isEdit=editingAnggotaIdx!==null&&state.anggota[editingAnggotaIdx],oldAnggota=isEdit?{...state.anggota[editingAnggotaIdx]}:null,c=akumulasiSetahun(pola,ha);let kuotaUrea=c.urea,kuotaNpk=c.npk,kuotaOrganik=c.organik;if(isEdit&&!document.getElementById('a-recalc-quota').checked){kuotaUrea=num(document.getElementById('a-q-urea').value);kuotaNpk=num(document.getElementById('a-q-npk').value);kuotaOrganik=num(document.getElementById('a-q-org').value);}if(statusAnggota!=='Aktif'){kuotaUrea=0;kuotaNpk=0;kuotaOrganik=0;}const item={id:isEdit?oldAnggota.id:'A-'+Date.now(),nik,noKk:idClean(document.getElementById('a-kk').value),namaIbu:document.getElementById('a-ibu').value.trim(),nama,polaTanam:pola,komoditas:pola.split('-')[0],luasHa:ha,kuotaUrea,kuotaNpk,kuotaOrganik,statusAnggota};if(isEdit){state.anggota[editingAnggotaIdx]=item;const oldNik=idClean(oldAnggota.nik);if(oldNik!==nik)state.spptGarapan.forEach(g=>{if(idClean(g.nikPetani)===oldNik)g.nikPetani=nik;});}else state.anggota.push(item);const nop=idClean(document.getElementById('a-nop').value);if(nop&&statusAnggota==='Aktif'){if(!state.sppt.some(s=>idClean(s.nop)===nop))state.sppt.push({id:'S-'+Date.now(),nop,luasM2:ha*10000,namaWp:nama,letakObjek:'',statusPenguasaan:'Pemilik',nikPetani:nik,statusKlaim:'Terhubung Petani',riwayatMutasi:'Klaim Anggota'});if(!state.spptGarapan.some(g=>idClean(g.nop)===nop&&idClean(g.nikPetani)===nik))state.spptGarapan.push({id:'G-'+Date.now(),nop,nikPetani:nik,luasGarapanM2:ha*10000,statusPenguasaan:'Pemilik',catatan:'Klaim Anggota'});}editingAnggotaIdx=null;saveSnapshotFallback();renderAll();closeModal('modal-anggota');syncFull(isEdit?'EDIT_ANGGOTA':'INPUT_ANGGOTA',nik);}
+    function deleteAnggota(idx){const s=getSession();if(!s?.token||s.role!=='KETUA_POKTAN')return alert('Hanya Ketua Poktan yang dapat menghapus anggota.');const item=state.anggota[idx];if(!item||!confirm(`Hapus anggota ${item.nama} (${idClean(item.nik)})?`))return;const backupA={...item},backupG=[...state.spptGarapan],nik=idClean(item.nik);state.anggota.splice(idx,1);state.spptGarapan=state.spptGarapan.filter(g=>idClean(g.nikPetani)!==nik);saveSnapshotFallback();renderAll();setSyncBadge('Menghapus anggota...','loading');google.script.run.withSuccessHandler(()=>{setSyncBadge('Anggota terhapus','ok');loadAuditLogsFromServer();}).withFailureHandler((err)=>{state.anggota.splice(idx,0,backupA);state.spptGarapan=backupG;saveSnapshotFallback();renderAll();setSyncBadge('Gagal hapus','error');alert('Gagal hapus anggota: '+(err?.message||err));}).syncAllDataToSheets(s.token,{source:'HAPUS_ANGGOTA',fileName:nik,allowEmptyOverwrite:true,profil:state.profil,anggota:state.anggota,sppt:state.sppt,spptGarapan:state.spptGarapan,transaksi:state.transaksi});}
+
+    function openTxModal(preNik='', editIdx=null) {
+      editingTxIndex = editIdx;
+      const isEdit = editIdx !== null && state.transaksi[editIdx];
+      document.getElementById('modal-tx-title').textContent = isEdit ? `Edit Riwayat Pengambilan (${state.transaksi[editIdx].noBukti})` : 'Input Pengambilan Pupuk Bersubsidi';
+      document.getElementById('tx-search').value = '';
+      document.getElementById('tx-pernyataan-check').checked = false;
+      if (isEdit) {
+        const tx = state.transaksi[editIdx];
+        const mtMatch = String(tx.catatan||'').match(/\[(MT [123])\]/);
+        document.getElementById('tx-mt').value = mtMatch ? mtMatch[1] : 'MT 1';
+        filterTxSelect(idClean(tx.nikPetani));
+        document.getElementById('tx-petani').disabled = true;
+        document.getElementById('tx-urea').value = num(tx.ureaKg); document.getElementById('tx-npk').value = num(tx.npkKg); document.getElementById('tx-org').value = num(tx.organikKg);
+        document.getElementById('tx-tgl').value = String(tx.tanggal||'').slice(0,10);
+        const parts = String(tx.metodeVerifikasi||'').split(' (');
+        document.getElementById('tx-metode').value = parts[0]||'Kartu Tani'; document.getElementById('tx-status-hub').value = (parts[1]||'').replace(')','')||'Pemilik NIK';
+        document.getElementById('tx-penerima').value = tx.namaPenerima||tx.namaPetani; document.getElementById('tx-catatan').value = tx.catatan||'';
+        calcTx();
+      } else {
+        document.getElementById('tx-mt').value = 'MT 1';
+        document.getElementById('tx-petani').disabled = false;
+        document.getElementById('tx-tgl').value = new Date().toISOString().slice(0,10);
+        document.getElementById('tx-urea').value=0; document.getElementById('tx-npk').value=0; document.getElementById('tx-org').value=0; document.getElementById('tx-catatan').value='';
+        filterTxSelect(preNik);
+      }
+      openModal('modal-tx');
+    }
+    function filterTxSelect(preNik='') {
+      const q = (document.getElementById('tx-search').value||'').toLowerCase();
+      const sel = document.getElementById('tx-petani');
+      sel.innerHTML = state.anggota.filter(a=>(a.statusAnggota||'Aktif')==='Aktif' && [a.nama,a.nik].join(' ').toLowerCase().includes(q)).map(a=>`<option value="${idClean(a.nik)}">${a.nama} — NIK ${idClean(a.nik)} | Sisa U:${num(a.kuotaUrea)} N:${num(a.kuotaNpk)} O:${num(a.kuotaOrganik)}</option>`).join('');
+      if (preNik) sel.value = preNik;
+      onTxPetaniChange();
+    }
+    function onTxPetaniChange() {
+      const p = state.anggota.find(a=>idClean(a.nik)===document.getElementById('tx-petani').value);
+      const mt = document.getElementById('tx-mt').value;
+      const cap = p ? getMtQuotaCap(p, mt) : { komoditas:'Padi', urea:0, npk:0, organik:0 };
+      document.getElementById('tx-card-nama').textContent = p?.nama || '-';
+      document.getElementById('tx-card-nik').textContent = p ? `(${idClean(p.nik)})` : '';
+      document.getElementById('tx-card-kom').textContent = cap.komoditas || p?.komoditas || 'Padi';
+      document.getElementById('tx-card-ha').textContent = `${num(p?.luasHa).toFixed(2)} Ha`;
+      document.getElementById('tx-info-urea').textContent = `${num(p?.kuotaUrea)} / ${cap.urea} kg`;
+      document.getElementById('tx-info-npk').textContent = `${num(p?.kuotaNpk)} / ${cap.npk} kg`;
+      document.getElementById('tx-info-org').textContent = `${num(p?.kuotaOrganik)} / ${cap.organik} kg`;
+      if (editingTxIndex === null) document.getElementById('tx-penerima').value = p?.nama || '';
+      calcTx();
+    }
+    function ambilSemua(k) {
+      const p = state.anggota.find(a=>idClean(a.nik)===document.getElementById('tx-petani').value); if (!p) return;
+      const cap = getMtQuotaCap(p, document.getElementById('tx-mt').value);
+      if (k==='urea') document.getElementById('tx-urea').value=cap.urea;
+      if (k==='npk') document.getElementById('tx-npk').value=cap.npk;
+      if (k==='org') document.getElementById('tx-org').value=cap.organik;
+      calcTx();
+    }
+    function calcTx() {
+      const p = state.anggota.find(a=>idClean(a.nik)===document.getElementById('tx-petani').value);
+      const mt = document.getElementById('tx-mt').value;
+      const u=num(document.getElementById('tx-urea').value), n=num(document.getElementById('tx-npk').value), o=num(document.getElementById('tx-org').value);
+      const cap = p ? getMtQuotaCap(p, mt) : { urea:0, npk:0, organik:0 };
+      const carryover = p ? getCarryoverSisaKg(p, mt) : 0;
+      const needsMaterai = carryover > 50 && (u > cap.urea || n > cap.npk || o > cap.organik);
+
+      const regBox = document.getElementById('tx-reg-box');
+      const mtWarn = document.getElementById('tx-mt-warn');
+      if (carryover > 50) {
+        regBox.classList.remove('hidden');
+        document.getElementById('tx-reg-text').textContent = `Sisa kuota lintas musim tanam tercatat ${carryover} kg (> 50 kg). Mengambil sisa musim lalu pada ${mt} wajib Surat Pernyataan & Materai Rp 10.000.`;
+      } else {
+        regBox.classList.add('hidden');
+      }
+
+      if ((u > cap.urea || n > cap.npk || o > cap.organik) && carryover <= 50) {
+        mtWarn.textContent = `Regulasi 2027: Pengambilan melebihi batas ${mt} (Maks U:${cap.urea}kg, N:${cap.npk}kg, O:${cap.organik}kg).`;
+        mtWarn.classList.remove('hidden');
+      } else {
+        mtWarn.classList.add('hidden');
+      }
+
+      const materai = needsMaterai ? MATERAI_2027 : 0;
+      const tot = u*num(state.profil.hargaUrea||2250)+n*num(state.profil.hargaNpk||2300)+o*num(state.profil.hargaOrganik||1000)+materai;
+      document.getElementById('tx-fisik').textContent = `Total fisik: ${u+n+o} kg (${((u+n+o)/50).toFixed(1)} Sak @50kg) · Materai: ${rp(materai)}`;
+      document.getElementById('tx-total').textContent = rp(tot);
+    }
+
+    function openSuratPernyataanModal() {
+      const p = state.anggota.find(a=>idClean(a.nik)===document.getElementById('tx-petani').value);
+      const mt = document.getElementById('tx-mt').value;
+      const carryover = p ? getCarryoverSisaKg(p, mt) : 0;
+      document.getElementById('surat-pernyataan-body').innerHTML = `
+        <div class="text-center font-bold text-sm border-b pb-2">SURAT PERNYATAAN PENGAMBILAN SISA KUOTA PUPUK BERSUBSIDI</div>
+        <p>Yang bertanda tangan di bawah ini:</p>
+        <p>Nama: <b>${p?.nama||'-'}</b> · NIK: <b>${idClean(p?.nik)||'-'}</b><br>Poktan: <b>${state.profil.nama}</b> · Musim Tanam: <b>${mt}</b></p>
+        <p>Menyatakan bahwa sisa kuota pupuk bersubsidi yang belum terambil pada musim tanam sebelumnya sebesar <b>${carryover} kg (&gt; 50 kg)</b> akan diambil pada musim tanam berjalan dengan membubuhkan <b>Materai Rp 10.000</b> dan bertanggung jawab penuh atas peruntukannya sesuai regulasi tahun 2027.</p>
+        <div class="pt-4 flex justify-between text-xs">
+          <div>${state.profil.desa}, ${document.getElementById('tx-tgl').value||new Date().toISOString().slice(0,10)}<br><b>Pihak Yang Menyatakan</b><br><br><div class="border border-dashed px-3 py-2 inline-block">MATERAI<br>Rp 10.000</div><br><u>${p?.nama||'_________________'}</u></div>
+          <div class="text-right"><br><b>Mengetahui, Ketua Poktan</b><br><br><br><br><u>${state.profil.ketua||'_________________'}</u></div>
+        </div>`;
+      openModal('modal-pernyataan');
+    }
+    function printSuratPernyataan() {
+      const win = window.open('', '_blank', 'width=640,height=780');
+      if (!win) return;
+      win.document.write(`<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:28px;font-size:13px">${document.getElementById('surat-pernyataan-body').innerHTML}</body></html>`);
+      win.document.close(); win.focus(); setTimeout(()=>{win.print();win.close();},250);
+    }
+
+    function submitTx(andPrint) {
+      const s = getSession(); if (!s?.token) return alert('Sesi login tidak ditemukan.');
+      const isEdit = editingTxIndex !== null && state.transaksi[editingTxIndex];
+      const nik = idClean(document.getElementById('tx-petani').value), p = state.anggota.find(a=>idClean(a.nik)===nik); if (!p) return alert('Pilih petani terlebih dahulu.');
+      const mt = document.getElementById('tx-mt').value;
+      const u=num(document.getElementById('tx-urea').value), n=num(document.getElementById('tx-npk').value), o=num(document.getElementById('tx-org').value);
+      if (u<=0 && n<=0 && o<=0) return alert('Masukkan jumlah pupuk minimal 1 kg.');
+
+      const oldTx = isEdit ? { ...state.transaksi[editingTxIndex] } : null;
+      const prevQuota = { kuotaUrea:num(p.kuotaUrea), kuotaNpk:num(p.kuotaNpk), kuotaOrganik:num(p.kuotaOrganik) };
+      const baseU = isEdit ? prevQuota.kuotaUrea+num(oldTx.ureaKg) : prevQuota.kuotaUrea;
+      const baseN = isEdit ? prevQuota.kuotaNpk+num(oldTx.npkKg) : prevQuota.kuotaNpk;
+      const baseO = isEdit ? prevQuota.kuotaOrganik+num(oldTx.organikKg) : prevQuota.kuotaOrganik;
+      if (u>baseU || n>baseN || o>baseO) return alert('Jumlah pengambilan melebihi sisa kuota petani.');
+
+      const cap = getMtQuotaCap(p, mt);
+      const carryover = getCarryoverSisaKg(p, mt);
+      const exceedsMt = u > cap.urea || n > cap.npk || o > cap.organik;
+      if (exceedsMt && carryover <= 50) {
+        return alert(`Regulasi 2027: Pengambilan melebihi batas ${mt} (Maks U:${cap.urea}kg, N:${cap.npk}kg, O:${cap.organik}kg).`);
+      }
+      if (exceedsMt && carryover > 50 && !document.getElementById('tx-pernyataan-check').checked) {
+        return alert('Wajib centang persetujuan Surat Pernyataan & Materai Rp 10.000 untuk mengambil sisa kuota > 50 kg.');
+      }
+
+      p.kuotaUrea=baseU-u; p.kuotaNpk=baseN-n; p.kuotaOrganik=baseO-o;
+      const materai = exceedsMt && carryover > 50 ? MATERAI_2027 : 0;
+      const baseNote = (document.getElementById('tx-catatan').value||'').trim();
+      const mtTag = `[${mt}]` + (materai ? ' [MATERAI 10RB + SURAT PERNYATAAN]' : '');
+
+      const tx = {
+        id:isEdit?oldTx.id:'TX-'+Date.now(), noBukti:isEdit?oldTx.noBukti:'PB-2027-'+String(state.transaksi.length+1).padStart(3,'0'),
+        tanggal:document.getElementById('tx-tgl').value||new Date().toISOString().slice(0,10), nikPetani:nik, namaPetani:p.nama,
+        komoditas:cap.komoditas||p.komoditas||'Padi', polaTanam:p.polaTanam||'Padi-Jagung-Jagung', namaPenerima:(document.getElementById('tx-penerima').value||p.nama).trim(),
+        metodeVerifikasi:`${document.getElementById('tx-metode').value} (${document.getElementById('tx-status-hub').value})`,
+        ureaKg:u, npkKg:n, organikKg:o,
+        totalRupiah:u*num(state.profil.hargaUrea||2250)+n*num(state.profil.hargaNpk||2300)+o*num(state.profil.hargaOrganik||1000)+materai,
+        sisaUrea:p.kuotaUrea, sisaNpk:p.kuotaNpk, sisaOrganik:p.kuotaOrganik,
+        catatan:(mtTag + ' ' + baseNote).trim()
+      };
+      if(isEdit)state.transaksi[editingTxIndex]=tx; else state.transaksi.unshift(tx);
+      editingTxIndex=null; lastReceiptTx=tx; saveSnapshotFallback(); renderAll(); closeModal('modal-tx');
+      if(andPrint)openReceiptModal(tx);
+
+      if(!isGAS)return;
+      setSyncBadge(isEdit?'Menyimpan revisi...':'Menyimpan transaksi...','loading');
+      const runner = google.script.run
+        .withSuccessHandler((res)=>{if(res?.status==='DUPLICATE'){setSyncBadge('Duplikat No. Bukti','error');return alert('No. Bukti sudah ada di Sheets.');}setSyncBadge('Tersimpan Sheets','ok');if(getSession()?.role==='KETUA_POKTAN')loadAuditLogsFromServer();})
+        .withFailureHandler((err)=>{p.kuotaUrea=prevQuota.kuotaUrea;p.kuotaNpk=prevQuota.kuotaNpk;p.kuotaOrganik=prevQuota.kuotaOrganik;if(isEdit)state.transaksi[state.transaksi.findIndex(x=>x.id===tx.id)]=oldTx;else state.transaksi=state.transaksi.filter(item=>item.id!==tx.id);saveSnapshotFallback();renderAll();setSyncBadge('Gagal simpan','error');alert('Gagal menyimpan ke Sheets: '+(err?.message||err));});
+      if(isEdit)runner.updateTransactionAndQuota(s.token,{transaksi:tx}); else runner.appendTransactionAndUpdateQuota(s.token,{transaksi:tx});
+    }
+
+    function openReceiptById(txId){const tx=state.transaksi.find(t=>String(t.id)===String(txId));if(tx)openReceiptModal(tx);}
+    function shareReceiptById(txId){const tx=state.transaksi.find(t=>String(t.id)===String(txId));if(!tx)return;lastReceiptTx=tx;document.getElementById('print-area-58mm').innerHTML=buildReceipt58Html(tx);document.getElementById('receipt-pdf-filename-info').textContent='File PDF: '+buildReceiptPdfFileName(tx);openModal('modal-receipt');shareReceiptPdf58(tx);}
+    function buildReceipt58Html(tx){return `<div style="text-align:center"><b>${state.profil.nama||'Poktan Maju Bersama'}</b><br>${state.profil.kplNama||'UD Tani Sejahtera'} (${state.profil.kplKode||'KPL-102'})</div><div style="border-top:1px dashed #000;margin:4px 0"></div><div>No : <b>${tx.noBukti}</b><br>Tgl: ${tx.tanggal}<br>Tani: ${tx.namaPetani}<br>NIK: ${idClean(tx.nikPetani)}<br>Ket: ${tx.catatan||tx.komoditas||'Padi'}</div><div style="border-top:1px dashed #000;margin:4px 0"></div><div style="display:flex;justify-content:space-between"><span>Urea</span><span>${num(tx.ureaKg)} kg</span></div><div style="display:flex;justify-content:space-between"><span>NPK</span><span>${num(tx.npkKg)} kg</span></div><div style="display:flex;justify-content:space-between"><span>Org</span><span>${num(tx.organikKg)} kg</span></div><div style="display:flex;justify-content:space-between;font-weight:bold;margin-top:3px"><span>TOTAL</span><span>${rp(tx.totalRupiah)}</span></div><div style="border-top:1px dashed #000;margin:4px 0"></div><div>Sisa: U ${num(tx.sisaUrea)} / N ${num(tx.sisaNpk)} / O ${num(tx.sisaOrganik)}<br>Penerima: ${tx.namaPenerima||tx.namaPetani}</div><div style="margin-top:8px">TTD: ______________</div>`;}
+    function openReceiptModal(tx){lastReceiptTx=tx;document.getElementById('print-area-58mm').innerHTML=buildReceipt58Html(tx);document.getElementById('receipt-pdf-filename-info').textContent='File PDF: '+buildReceiptPdfFileName(tx);openModal('modal-receipt');printStruk58(tx);}
+    function printStruk58(tx){const docHtml=`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>@page{size:58mm auto;margin:0mm}html,body{width:58mm;margin:0;padding:0;box-sizing:border-box;font-family:'Courier New',Courier,monospace;font-size:9.5px;line-height:1.35;overflow-wrap:anywhere}.wrap{width:54mm;padding:2mm;box-sizing:border-box}</style></head><body><div class="wrap">${buildReceipt58Html(tx)}</div></body></html>`;const win=window.open('','_blank','width=260,height=480');if(win){win.document.open();win.document.write(docHtml);win.document.close();win.focus();setTimeout(()=>{win.print();win.close();},250);return;}document.getElementById('print-area-58mm').innerHTML=buildReceipt58Html(tx);window.print();}
+
+    function deleteTx(idx) {
+      const s=getSession(); if(!s?.token) return alert('Sesi login tidak ditemukan.');
+      const item=state.transaksi[idx]; if(!item||!confirm('Hapus transaksi '+item.noBukti+' dan kembalikan kuota petani?')) return;
+      const backupTx={...item}, p=state.anggota.find(a=>idClean(a.nik)===idClean(item.nikPetani));
+      const prevQuota=p?{kuotaUrea:num(p.kuotaUrea),kuotaNpk:num(p.kuotaNpk),kuotaOrganik:num(p.kuotaOrganik)}:null;
+      const restoredQuota=p?{kuotaUrea:prevQuota.kuotaUrea+num(item.ureaKg),kuotaNpk:prevQuota.kuotaNpk+num(item.npkKg),kuotaOrganik:prevQuota.kuotaOrganik+num(item.organikKg)}:null;
+      if(p&&restoredQuota){p.kuotaUrea=restoredQuota.kuotaUrea;p.kuotaNpk=restoredQuota.kuotaNpk;p.kuotaOrganik=restoredQuota.kuotaOrganik;}
+      state.transaksi.splice(idx,1); saveSnapshotFallback(); renderAll();
+      if(!isGAS)return;
+      setSyncBadge('Menghapus...','loading');
+      google.script.run.withSuccessHandler(()=>{setSyncBadge('Terhapus & sinkron','ok');if(getSession()?.role==='KETUA_POKTAN')loadAuditLogsFromServer();})
+        .withFailureHandler((err)=>{if(p&&prevQuota){p.kuotaUrea=prevQuota.kuotaUrea;p.kuotaNpk=prevQuota.kuotaNpk;p.kuotaOrganik=prevQuota.kuotaOrganik;}state.transaksi.splice(idx,0,backupTx);saveSnapshotFallback();renderAll();setSyncBadge('Gagal hapus','error');alert('Gagal menghapus transaksi: '+(err?.message||err));})
+        .deleteTransactionAndRestoreQuota(s.token,{transaksi:backupTx,restoredQuota});
+    }
+
+    function renderRiwayat() {
+      const q=(document.getElementById('q-tx').value||'').toLowerCase(), kom=document.getElementById('f-tx-kom').value, met=document.getElementById('f-tx-met').value;
+      const rows=state.transaksi.map((t,idx)=>({t,idx})).filter(({t})=>{if(kom!=='ALL'&&(t.komoditas||'Padi')!==kom)return false;if(met!=='ALL'&&!String(t.metodeVerifikasi||'').includes(met.split(' ')[0]))return false;return[t.noBukti,t.namaPetani,t.nikPetani,t.namaPenerima,t.catatan].join(' ').toLowerCase().includes(q);});
+      document.getElementById('tx-body').innerHTML = rows.map(({t,idx})=>`<tr><td class="px-4 py-3"><strong>${t.noBukti}</strong><div class="text-[11px] text-slate-400">${t.tanggal}</div></td><td class="px-4 py-3"><strong>${t.namaPetani}</strong><div class="text-[11px] font-mono text-slate-500">${idClean(t.nikPetani)}</div></td><td class="px-4 py-3"><span class="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 font-semibold">${t.komoditas||'Padi'}</span><div class="text-[10px] text-slate-500 mt-0.5">${t.catatan||''}</div></td><td class="px-4 py-3 text-right">${num(t.ureaKg)?num(t.ureaKg)+' kg':'-'}</td><td class="px-4 py-3 text-right">${num(t.npkKg)?num(t.npkKg)+' kg':'-'}</td><td class="px-4 py-3 text-right"><strong>${rp(t.totalRupiah)}</strong><div class="text-[11px] text-slate-400">${num(t.ureaKg)+num(t.npkKg)+num(t.organikKg)} kg fisik</div></td><td class="px-4 py-3">${t.namaPenerima||t.namaPetani}<div class="text-[11px] text-slate-400">${t.metodeVerifikasi||''}</div></td><td class="px-4 py-3 text-right whitespace-nowrap space-x-1"><button onclick="openTxModal('',${idx})" class="rounded border border-amber-500 text-amber-700 px-2 py-1 font-semibold"><i class="fa-solid fa-pen mr-1"></i>Edit</button><button onclick="openReceiptById('${t.id}')" class="rounded border border-emerald-600 text-emerald-700 px-2.5 py-1 font-semibold"><i class="fa-solid fa-print mr-1"></i>Struk 58mm</button><button onclick="shareReceiptById('${t.id}')" class="rounded border border-sky-600 text-sky-700 px-2 py-1 font-semibold" title="Share PDF 58mm"><i class="fa-solid fa-share-nodes"></i></button><button onclick="deleteTx(${idx})" class="rounded border border-red-200 text-red-600 px-2 py-1"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('') || '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Belum ada transaksi.</td></tr>';
+      applyRolePermissions();
+    }
+
+    function renderAnggota() {
+      const q=(document.getElementById('q-anggota').value||'').toLowerCase(), st=document.getElementById('f-anggota-status').value;
+      document.getElementById('badge-petani').textContent = state.anggota.filter(a=>(a.statusAnggota||'Aktif')==='Aktif').length+' Aktif';
+      const rows = state.anggota.map((a,idx)=>({a,idx})).filter(({a})=>{const rem=num(a.kuotaUrea)+num(a.kuotaNpk)+num(a.kuotaOrganik);const used=state.transaksi.filter(t=>idClean(t.nikPetani)===idClean(a.nik)).reduce((s,t)=>s+num(t.ureaKg)+num(t.npkKg)+num(t.organikKg),0);const status=rem<=0?'SELESAI':used>0?'SEBAGIAN':'BELUM';if(st!=='ALL'&&status!==st)return false;return[a.nama,a.nik,a.noKk,a.namaIbu,a.statusAnggota||'Aktif'].join(' ').toLowerCase().includes(q);});
+      document.getElementById('anggota-body').innerHTML = rows.map(({a,idx})=>{const garapan=state.spptGarapan.filter(g=>idClean(g.nikPetani)===idClean(a.nik));const usedU=state.transaksi.filter(t=>idClean(t.nikPetani)===idClean(a.nik)).reduce((s,t)=>s+num(t.ureaKg),0);const usedN=state.transaksi.filter(t=>idClean(t.nikPetani)===idClean(a.nik)).reduce((s,t)=>s+num(t.npkKg),0);const stAnggota=a.statusAnggota||'Aktif';const statusBadge=stAnggota!=='Aktif'?`<span class="rounded-full bg-red-100 text-red-700 px-2 py-0.5 text-[10px] font-bold">${stAnggota}</span>`:(num(a.kuotaUrea)+num(a.kuotaNpk)+num(a.kuotaOrganik)<=0?'<span class="rounded-full bg-slate-100 text-slate-600 px-2.5 py-1 font-semibold">Selesai Kuota</span>':'<span class="rounded-full bg-amber-100 text-amber-800 px-2.5 py-1 font-semibold">Aktif</span>');return `<tr><td class="px-4 py-3"><strong>${a.nama}</strong><div class="text-[11px] font-mono text-slate-500">NIK: ${idClean(a.nik)} · KK: ${idClean(a.noKk)||'-'}</div><div class="text-[11px] text-slate-400">Ibu: ${a.namaIbu||'-'}</div></td><td class="px-4 py-3"><strong>${a.komoditas||'Padi'}</strong><div class="text-[11px] text-slate-500">${num(a.luasHa).toFixed(2)} Ha · ${a.polaTanam||'Padi-Jagung-Jagung'}</div></td><td class="px-4 py-3"><span class="rounded bg-amber-50 border border-amber-200 px-2 py-1 font-semibold text-amber-900">${garapan.length} Garapan SPPT</span></td><td class="px-4 py-3">Urea: ${num(a.kuotaUrea)+usedU} kg<br>NPK: ${num(a.kuotaNpk)+usedN} kg</td><td class="px-4 py-3">Urea: ${usedU} kg<br>NPK: ${usedN} kg</td><td class="px-4 py-3 font-semibold text-blue-700">Urea: ${num(a.kuotaUrea)} kg<br><span class="text-emerald-700">NPK: ${num(a.kuotaNpk)} kg</span></td><td class="px-4 py-3 text-center">${statusBadge}</td><td class="px-4 py-3 text-right whitespace-nowrap space-x-1">${stAnggota==='Aktif'?`<button onclick="openTxModal('${idClean(a.nik)}')" class="rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 px-2.5 py-1 font-bold">Tebus</button>`:''}<button data-role="KETUA_POKTAN" onclick="openAnggotaModal(${idx})" class="hidden rounded border border-emerald-600 text-emerald-700 px-2 py-1 font-semibold">Edit</button><button data-role="KETUA_POKTAN" onclick="deleteAnggota(${idx})" class="hidden rounded border border-red-200 text-red-600 px-2 py-1"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+      }).join('') || '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Belum ada anggota.</td></tr>';
+      applyRolePermissions();
+    }
+
+    function renderSppt() {
+      const q=idClean(document.getElementById('q-nop').value).toLowerCase(), banner=document.getElementById('nop-check-banner');
+      if(q){const m=state.sppt.find(s=>idClean(s.nop).toLowerCase()===q);banner.classList.remove('hidden');banner.className=m?'rounded-lg px-3 py-2 text-xs font-semibold bg-red-50 text-red-700 border border-red-200':'rounded-lg px-3 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';banner.textContent=m?`NOP sudah terdaftar (WP: ${m.namaWp}).`:'NOP tersedia / bebas klaim ganda.';}
+      else banner.classList.add('hidden');
+      const rows=state.sppt.filter(s=>{
+        const garapan=getGarapanByNop(s.nop);
+        const gText=garapan.map(g=>{const pet=state.anggota.find(a=>idClean(a.nik)===idClean(g.nikPetani));return(pet?.nama||'')+' '+g.nikPetani+' '+g.statusPenguasaan;}).join(' ');
+        return[s.nop,s.namaWp,s.statusPenguasaan,gText].join(' ').toLowerCase().includes(q);
+      });
+      document.getElementById('sppt-body').innerHTML = rows.map((s)=>{
+        const garapan=getGarapanByNop(s.nop);
+        const listHtml=garapan.length?garapan.map(g=>{const pet=state.anggota.find(a=>idClean(a.nik)===idClean(g.nikPetani));return`<div class="mb-1 last:mb-0"><span class="font-semibold">${pet?.nama||idClean(g.nikPetani)}</span> <span class="text-slate-500">(${num(g.luasGarapanM2).toLocaleString('id-ID')} m²)</span> <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px]">${g.statusPenguasaan||'Pemilik'}</span></div>`;}).join(''):'<span class="text-amber-600">Cadangan (belum ada penggarap)</span>';
+        return `<tr><td class="p-2.5 font-mono font-semibold">${idClean(s.nop)}</td><td class="p-2.5">${s.namaWp}</td><td class="p-2.5 text-right">${num(s.luasM2).toLocaleString('id-ID')} m²<div class="text-[10px] text-slate-400">${(num(s.luasM2)/10000).toFixed(2)} Ha</div></td><td class="p-2.5">${listHtml}</td><td class="p-2.5 text-right whitespace-nowrap space-x-2"><button data-role="KETUA_POKTAN" onclick="openSpptModalById('${s.id}')" class="hidden text-emerald-700 font-semibold">Edit / Penggarap</button><button data-role="KETUA_POKTAN" onclick="deleteSpptById('${s.id}')" class="hidden text-red-600 font-semibold">Hapus</button></td></tr>`;
+      }).join('') || '<tr><td colspan="5" class="p-5 text-center text-slate-400">Belum ada SPPT.</td></tr>';
+      applyRolePermissions();
+    }
+
+    function downloadTemplate(){const ws=XLSX.utils.aoa_to_sheet([['NIK','No. KK','Nama Lengkap Petani','Nama Gadis Ibu Kandung','Pola Tanam','Luas Lahan (Ha)','Nomor SPPT / NOP','Status Penguasaan','Status Anggota']]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'e-RDKK');XLSX.writeFile(wb,'template-rekap-poktan.xlsx');}
+    function handleImportFile(e){const f=e.target.files[0];if(!f)return;const reader=new FileReader();reader.onload=(ev)=>{const wb=XLSX.read(ev.target.result,{type:'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});rows.forEach((r,i)=>{const nik=idClean(r['NIK']||r['NIK Petani']),nama=String(r['Nama Lengkap Petani']||r['Nama Petani']||'').trim();if(!/^\d{16}$/.test(nik)||!nama)return;const pola=POLA_TABLE[r['Pola Tanam']]?r['Pola Tanam']:'Padi-Jagung-Jagung',ha=Math.min(2,num(r['Luas Lahan (Ha)']||0.5)),c=akumulasiSetahun(pola,ha),stAnggota=String(r['Status Anggota']||'Aktif').trim()||'Aktif';state.anggota.push({id:'A-'+Date.now()+'-'+i,nik,noKk:idClean(r['No. KK']||r['No KK']),namaIbu:String(r['Nama Gadis Ibu Kandung']||'').trim(),nama,polaTanam:pola,komoditas:pola.split('-')[0],luasHa:ha,kuotaUrea:stAnggota==='Aktif'?c.urea:0,kuotaNpk:stAnggota==='Aktif'?c.npk:0,kuotaOrganik:stAnggota==='Aktif'?c.organik:0,statusAnggota:stAnggota});const nop=idClean(r['Nomor SPPT / NOP']||r['NOP']);if(nop){if(!state.sppt.some(s=>idClean(s.nop)===nop))state.sppt.push({id:'S-'+Date.now()+'-'+i,nop,luasM2:ha*10000,namaWp:nama,letakObjek:'',statusPenguasaan:r['Status Penguasaan']||'Pemilik',nikPetani:nik,statusKlaim:'Terhubung Petani',riwayatMutasi:'Import e-RDKK'});state.spptGarapan.push({id:'G-'+Date.now()+'-'+i,nop,nikPetani:nik,luasGarapanM2:ha*10000,statusPenguasaan:r['Status Penguasaan']||'Pemilik',catatan:'Import e-RDKK'});}});e.target.value='';saveSnapshotFallback();renderAll();closeModal('modal-import');syncFull('IMPORT_EXCEL',f.name);};reader.readAsArrayBuffer(f);}
+
+    function syncFull(source,fileName='BATCH'){const s=getSession();if(!s?.token||s.role!=='KETUA_POKTAN'||!isGAS)return;setSyncBadge('Menyimpan...','loading');google.script.run.withSuccessHandler(()=>{setSyncBadge('Tersimpan Sheets','ok');loadAuditLogsFromServer();}).withFailureHandler(e=>setSyncBadge(e.message||'Gagal sync','error')).syncAllDataToSheets(s.token,{source,fileName,profil:state.profil,anggota:state.anggota,sppt:state.sppt,spptGarapan:state.spptGarapan,transaksi:state.transaksi});}
+    function loadAuditLogsFromServer(){const s=getSession();if(!s?.token||s.role!=='KETUA_POKTAN'||!isGAS)return;google.script.run.withSuccessHandler(res=>{auditLogsCache=res?.logs||[];renderAuditTable();}).getAuditLogs(s.token,100);}
+    function renderAuditTable(){const f=document.getElementById('audit-date-from').value,t=document.getElementById('audit-date-to').value;const rows=auditLogsCache.filter(r=>{const d=String(r.timestamp||'').slice(0,10);return(!f||d>=f)&&(!t||d<=t);});document.getElementById('audit-table-body').innerHTML=rows.map(r=>`<tr><td class="p-2 font-mono">${r.timestamp}</td><td class="p-2">${r.actorLabel}</td><td class="p-2">${r.action}</td><td class="p-2 font-mono">${r.targetId}</td><td class="p-2">${r.detail}</td><td class="p-2">${r.status}</td></tr>`).join('')||'<tr><td colspan="6" class="p-4 text-center text-slate-400">Tidak ada log.</td></tr>';}
+    function exportAuditLogsCsv(){const esc=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,x=>"'"+x).replace(/"/g,'""')+'"';const lines=[['Waktu','Peran','Pelaku','Aksi','Ref','Rincian','Status'].map(esc).join(','),...auditLogsCache.map(r=>[r.timestamp,r.role,r.actorLabel,r.action,r.targetId,r.detail,r.status].map(esc).join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}));a.download='audit-log-poktan.csv';a.click();}
+    function exportRejapCsv(){const esc=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,x=>"'"+x).replace(/"/g,'""')+'"';const lines=[['No Bukti','Tanggal','NIK','Nama','Komoditas','Urea','NPK','Organik','Total'].map(esc).join(','),...state.transaksi.map(t=>[t.noBukti,t.tanggal,t.nikPetani,t.namaPetani,t.komoditas,t.ureaKg,t.npkKg,t.organikKg,t.totalRupiah].map(esc).join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}));a.download='rekap-penebusan-poktan.csv';a.click();}
+
+    document.addEventListener('DOMContentLoaded',()=>{restoreSnapshotFallback();applyRolePermissions();normalizeGarapanState();renderAll();if(getSession()?.token)refreshSheetsData(1);});
+  </script>
+</body>
+</html>
